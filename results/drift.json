@@ -1,0 +1,25 @@
+{
+  "reference_for_score_psi": "valid",
+  "resamples": 500,
+  "seed": 42,
+  "unit": "card1 clusters within week",
+  "week_26_partial": true,
+  "score_psi": {
+    "A_base": {
+      "valid_vs_test": 0.0064,
+      "w22": 0.0006,
+      "w23": 0.0111,
+      "w24": 0.0281,
+      "w25": 0.0033,
+      "w26": 0.0039
+    },
+    "C_plus_CD": {
+      "valid_vs_test": 0.0033,
+      "w22": 0.001,
+      "w23": 0.0076,
+      "w24": 0.0098,
+      "w25": 0.0045,
+      "w26": 0.0083
+    }
+  }
+}
