@@ -1,0 +1,8 @@
+feature,decision,reason,status
+TransactionID,drop,time proxy; see transactionid_spearman_vs_dt in split.json,decided
+TransactionDT raw,drop as feature,test weeks lie beyond train range; used for split and earlier-only aggregates,decided
+prior fraud label on card/account/email/address,banned,label arrives up to 120 days later and propagates along entities,decided
+"ProductCD, TransactionAmt",keep,available at scoring time,decided
+"card1-6, addr1-2, D1-15",pending,"decision 3: entity ids, earlier rows only",pending
+identity columns,pending,coverage 14-56% by week; check PSI,pending
+"C, M, V columns",pending,"V are Vesta-engineered, may encode entity relations; check",pending

@@ -1,0 +1,114 @@
+{
+  "env": {
+    "python": "3.15.2",
+    "pandas": "3.1.1",
+    "numpy": "2.5.5",
+    "sklearn": "1.9.1",
+    "seed": 42
+  },
+  "train_rows": 307791,
+  "train_prevalence": 0.0396,
+  "amount_bins": 20,
+  "valid": {
+    "rows": 77090,
+    "frauds": 2645,
+    "prevalence": 0.0343,
+    "productcd": {
+      "pr_auc": 0.0771,
+      "at": {
+        "0.005": {
+          "k": 385,
+          "tp": 41,
+          "precision": 0.1065,
+          "recall": 0.0155
+        },
+        "0.01": {
+          "k": 771,
+          "tp": 95,
+          "precision": 0.1232,
+          "recall": 0.0359
+        },
+        "0.02": {
+          "k": 1542,
+          "tp": 198,
+          "precision": 0.1284,
+          "recall": 0.0749
+        }
+      }
+    },
+    "amount_bins": {
+      "pr_auc": 0.0493,
+      "at": {
+        "0.005": {
+          "k": 385,
+          "tp": 25,
+          "precision": 0.0649,
+          "recall": 0.0095
+        },
+        "0.01": {
+          "k": 771,
+          "tp": 51,
+          "precision": 0.0661,
+          "recall": 0.0193
+        },
+        "0.02": {
+          "k": 1542,
+          "tp": 126,
+          "precision": 0.0817,
+          "recall": 0.0476
+        }
+      }
+    }
+  },
+  "test": {
+    "rows": 82325,
+    "frauds": 2868,
+    "prevalence": 0.0348,
+    "productcd": {
+      "pr_auc": 0.0868,
+      "at": {
+        "0.005": {
+          "k": 412,
+          "tp": 55,
+          "precision": 0.1335,
+          "recall": 0.0192
+        },
+        "0.01": {
+          "k": 823,
+          "tp": 116,
+          "precision": 0.1409,
+          "recall": 0.0404
+        },
+        "0.02": {
+          "k": 1646,
+          "tp": 212,
+          "precision": 0.1288,
+          "recall": 0.0739
+        }
+      }
+    },
+    "amount_bins": {
+      "pr_auc": 0.0542,
+      "at": {
+        "0.005": {
+          "k": 412,
+          "tp": 46,
+          "precision": 0.1117,
+          "recall": 0.016
+        },
+        "0.01": {
+          "k": 823,
+          "tp": 78,
+          "precision": 0.0948,
+          "recall": 0.0272
+        },
+        "0.02": {
+          "k": 1646,
+          "tp": 139,
+          "precision": 0.0844,
+          "recall": 0.0485
+        }
+      }
+    }
+  }
+}

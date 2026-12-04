@@ -1,0 +1,189 @@
+{
+  "rows": 590540,
+  "frauds": 20663,
+  "fraud_rate": 0.03499000914417313,
+  "dt_days_min": 1.0,
+  "dt_days_max": 182.99920138888888,
+  "sorted_by_time": true,
+  "dup_transaction_id": 0,
+  "identity_rows": 144233,
+  "identity_cover": 0.2442391709283029,
+  "amt_median": 68.769,
+  "amt_max": 31937.391,
+  "productcd": {
+    "C": {
+      "rows": 68519,
+      "rate": 0.11687269224594637
+    },
+    "H": {
+      "rows": 33024,
+      "rate": 0.04766230620155039
+    },
+    "R": {
+      "rows": 37699,
+      "rate": 0.03782593702750736
+    },
+    "S": {
+      "rows": 11628,
+      "rate": 0.058995528035775714
+    },
+    "W": {
+      "rows": 439670,
+      "rate": 0.020399390451929858
+    }
+  },
+  "weekly_rows_w0_w4_w26": [
+    23810,
+    27803,
+    34470,
+    37251,
+    24041,
+    2754
+  ],
+  "checks": [
+    {
+      "name": "rows",
+      "expected": 590540,
+      "actual": 590540,
+      "match": true
+    },
+    {
+      "name": "frauds",
+      "expected": 20663,
+      "actual": 20663,
+      "match": true
+    },
+    {
+      "name": "fraud_rate_pct_2dp",
+      "expected": 3.5,
+      "actual": 3.5,
+      "match": true
+    },
+    {
+      "name": "dt_days_min_1dp",
+      "expected": 1.0,
+      "actual": 1.0,
+      "match": true
+    },
+    {
+      "name": "dt_days_max_1dp",
+      "expected": 183.0,
+      "actual": 183.0,
+      "match": true
+    },
+    {
+      "name": "sorted",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "name": "dup_ids",
+      "expected": 0,
+      "actual": 0,
+      "match": true
+    },
+    {
+      "name": "identity_rows",
+      "expected": 144233,
+      "actual": 144233,
+      "match": true
+    },
+    {
+      "name": "identity_cover_pct_1dp",
+      "expected": 24.4,
+      "actual": 24.4,
+      "match": true
+    },
+    {
+      "name": "amt_median_2dp",
+      "expected": 68.77,
+      "actual": 68.77,
+      "match": true
+    },
+    {
+      "name": "amt_max",
+      "expected": 31937,
+      "actual": 31937,
+      "match": true
+    },
+    {
+      "name": "C_rows",
+      "expected": 68519,
+      "actual": 68519,
+      "match": true
+    },
+    {
+      "name": "W_rows",
+      "expected": 439670,
+      "actual": 439670,
+      "match": true
+    },
+    {
+      "name": "C_rate_pct_1dp",
+      "expected": 11.7,
+      "actual": 11.7,
+      "match": true
+    },
+    {
+      "name": "S_rate_pct_1dp",
+      "expected": 5.9,
+      "actual": 5.9,
+      "match": true
+    },
+    {
+      "name": "H_rate_pct_1dp",
+      "expected": 4.8,
+      "actual": 4.8,
+      "match": true
+    },
+    {
+      "name": "R_rate_pct_1dp",
+      "expected": 3.8,
+      "actual": 3.8,
+      "match": true
+    },
+    {
+      "name": "W_rate_pct_1dp",
+      "expected": 2.0,
+      "actual": 2.0,
+      "match": true
+    },
+    {
+      "name": "w0_rows",
+      "expected": 23810,
+      "actual": 23810,
+      "match": true
+    },
+    {
+      "name": "w1_rows",
+      "expected": 27803,
+      "actual": 27803,
+      "match": true
+    },
+    {
+      "name": "w2_rows",
+      "expected": 34470,
+      "actual": 34470,
+      "match": true
+    },
+    {
+      "name": "w3_rows",
+      "expected": 37251,
+      "actual": 37251,
+      "match": true
+    },
+    {
+      "name": "w4_rows",
+      "expected": 24041,
+      "actual": 24041,
+      "match": true
+    },
+    {
+      "name": "w26_rows",
+      "expected": 2754,
+      "actual": 2754,
+      "match": true
+    }
+  ]
+}

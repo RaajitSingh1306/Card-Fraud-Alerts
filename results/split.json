@@ -1,0 +1,62 @@
+{
+  "primary": {
+    "train": {
+      "weeks": [
+        4,
+        17
+      ],
+      "dt_start_s": 2419200,
+      "dt_end_excl_s": 10886400,
+      "day_min": 28.0,
+      "day_max": 126.0,
+      "rows": 307791,
+      "frauds": 12186,
+      "rate": 0.0396
+    },
+    "valid": {
+      "weeks": [
+        18,
+        21
+      ],
+      "dt_start_s": 10886400,
+      "dt_end_excl_s": 13305600,
+      "day_min": 126.0,
+      "day_max": 154.0,
+      "rows": 77090,
+      "frauds": 2645,
+      "rate": 0.0343
+    },
+    "test": {
+      "weeks": [
+        22,
+        26
+      ],
+      "dt_start_s": 13305600,
+      "dt_end_excl_s": 16329600,
+      "day_min": 154.0,
+      "day_max": 183.0,
+      "rows": 82325,
+      "frauds": 2868,
+      "rate": 0.0348
+    }
+  },
+  "sensitivity_train_w0_17": {
+    "weeks": [
+      0,
+      17
+    ],
+    "dt_start_s": 0,
+    "dt_end_excl_s": 10886400,
+    "day_min": 1.0,
+    "day_max": 126.0,
+    "rows": 431125,
+    "frauds": 15150,
+    "rate": 0.0351
+  },
+  "gap_weeks": 0,
+  "nonW_fraud_rate_w0_3": 0.0305,
+  "nonW_fraud_rate_w4_26": 0.106,
+  "transactionid_monotone_in_time": true,
+  "transactionid_spearman_vs_dt": 1.0,
+  "label_assumption": "labels assumed mature at train time; host says legit = nothing reported within 120 days (Kaggle discussion 101203); weekly rate shows no trailing fall; labelling date unknown"
+}
