@@ -1,0 +1,87 @@
+{
+  "fit_on": "valid",
+  "eval_on": "test",
+  "resamples": 1000,
+  "seed": 42,
+  "unit": "card1 clusters",
+  "valid_prevalence": 0.0343,
+  "test_prevalence": 0.0348,
+  "sets": {
+    "A_base": {
+      "raw": {
+        "brier": 0.02944,
+        "logloss": 0.12187,
+        "ece": 0.01016,
+        "mean_pred": 0.0317,
+        "pr_auc": 0.2902
+      },
+      "platt": {
+        "brier": 0.02976,
+        "logloss": 0.12041,
+        "ece": 0.00831,
+        "mean_pred": 0.04,
+        "pr_auc": 0.2902
+      },
+      "isotonic": {
+        "brier": 0.02996,
+        "logloss": 0.12098,
+        "ece": 0.00944,
+        "mean_pred": 0.04,
+        "pr_auc": 0.2796
+      },
+      "platt_pr_auc_matches_raw": true,
+      "diffs": {
+        "brier raw minus platt": {
+          "point": -0.00032,
+          "lo": -0.00132,
+          "hi": 0.00021,
+          "supported": false
+        },
+        "brier raw minus isotonic": {
+          "point": -0.00052,
+          "lo": -0.00168,
+          "hi": 0.0001,
+          "supported": false
+        }
+      }
+    },
+    "C_plus_CD": {
+      "raw": {
+        "brier": 0.0233,
+        "logloss": 0.09828,
+        "ece": 0.00812,
+        "mean_pred": 0.0267,
+        "pr_auc": 0.5068
+      },
+      "platt": {
+        "brier": 0.02312,
+        "logloss": 0.09505,
+        "ece": 0.00321,
+        "mean_pred": 0.0365,
+        "pr_auc": 0.5068
+      },
+      "isotonic": {
+        "brier": 0.02316,
+        "logloss": 0.09441,
+        "ece": 0.00497,
+        "mean_pred": 0.0367,
+        "pr_auc": 0.4931
+      },
+      "platt_pr_auc_matches_raw": true,
+      "diffs": {
+        "brier raw minus platt": {
+          "point": 0.00018,
+          "lo": -7e-05,
+          "hi": 0.00041,
+          "supported": false
+        },
+        "brier raw minus isotonic": {
+          "point": 0.00014,
+          "lo": -0.00021,
+          "hi": 0.00049,
+          "supported": false
+        }
+      }
+    }
+  }
+}
