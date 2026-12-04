@@ -37,6 +37,7 @@ for split, d in (("valid", dv), ("test", dt)):
             row[n + "_lo"] = round(float(lo), 4)
             row[n + "_hi"] = round(float(hi), 4)
             row[n + "_recall_1pct"] = at_rates(y, s, (0.01,))["0.01"]["recall"]
+            row[n + "_precision_1pct"] = at_rates(y, s, (0.01,))["0.01"]["precision"]
         rows.append(row)
 tab = pd.DataFrame(rows)
 tab.to_csv("results/drift_by_week.csv", index=False)
