@@ -65,7 +65,7 @@
           }
         }
       },
-      "seconds": 80
+      "seconds": 747
     },
     "B_causal": {
       "n_features": 67,
@@ -116,7 +116,7 @@
           }
         }
       },
-      "seconds": 80
+      "seconds": 79
     },
     "C_plus_CD": {
       "n_features": 96,
@@ -167,7 +167,7 @@
           }
         }
       },
-      "seconds": 117
+      "seconds": 103
     },
     "D_plus_V": {
       "n_features": 435,
@@ -218,7 +218,7 @@
           }
         }
       },
-      "seconds": 288
+      "seconds": 247
     }
   }
 }
