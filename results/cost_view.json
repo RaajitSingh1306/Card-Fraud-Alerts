@@ -1,0 +1,231 @@
+{
+  "rule": "alert if p*TransactionAmt > c; an alert on a fraud saves its full amount",
+  "assumptions": "loss of a missed fraud = TransactionAmt; c in same units; no fees, recoveries or customer friction",
+  "test_rows": 82325,
+  "test_frauds": 2868,
+  "no_alert_cost_total_fraud_amt": 441297.31,
+  "c": {
+    "1": {
+      "oracle_savings": 438429.31,
+      "models": {
+        "A_base platt": {
+          "alerts": 38595,
+          "alert_rate": 0.4688,
+          "frauds_caught": 2379,
+          "fraud_amt_caught": 419500.7,
+          "savings": 380905.7,
+          "pct_of_oracle": 0.8688
+        },
+        "A_base raw": {
+          "alerts": 30448,
+          "alert_rate": 0.3699,
+          "frauds_caught": 2230,
+          "fraud_amt_caught": 409095.9,
+          "savings": 378647.9,
+          "pct_of_oracle": 0.8636
+        },
+        "C_plus_CD platt": {
+          "alerts": 31360,
+          "alert_rate": 0.3809,
+          "frauds_caught": 2508,
+          "fraud_amt_caught": 423836.85,
+          "savings": 392476.85,
+          "pct_of_oracle": 0.8952
+        },
+        "C_plus_CD raw": {
+          "alerts": 21663,
+          "alert_rate": 0.2631,
+          "frauds_caught": 2366,
+          "fraud_amt_caught": 413644.73,
+          "savings": 391981.73,
+          "pct_of_oracle": 0.8941
+        }
+      }
+    },
+    "2": {
+      "oracle_savings": 435561.31,
+      "models": {
+        "A_base platt": {
+          "alerts": 26968,
+          "alert_rate": 0.3276,
+          "frauds_caught": 2095,
+          "fraud_amt_caught": 402702.15,
+          "savings": 348766.15,
+          "pct_of_oracle": 0.8007
+        },
+        "A_base raw": {
+          "alerts": 20877,
+          "alert_rate": 0.2536,
+          "frauds_caught": 1934,
+          "fraud_amt_caught": 387714.09,
+          "savings": 345960.09,
+          "pct_of_oracle": 0.7943
+        },
+        "C_plus_CD platt": {
+          "alerts": 21715,
+          "alert_rate": 0.2638,
+          "frauds_caught": 2342,
+          "fraud_amt_caught": 413732.0,
+          "savings": 370302.0,
+          "pct_of_oracle": 0.8502
+        },
+        "C_plus_CD raw": {
+          "alerts": 14556,
+          "alert_rate": 0.1768,
+          "frauds_caught": 2142,
+          "fraud_amt_caught": 393876.23,
+          "savings": 364764.23,
+          "pct_of_oracle": 0.8375
+        }
+      }
+    },
+    "5": {
+      "oracle_savings": 426985.83,
+      "models": {
+        "A_base platt": {
+          "alerts": 15262,
+          "alert_rate": 0.1854,
+          "frauds_caught": 1635,
+          "fraud_amt_caught": 363378.64,
+          "savings": 287068.64,
+          "pct_of_oracle": 0.6723
+        },
+        "A_base raw": {
+          "alerts": 11530,
+          "alert_rate": 0.1401,
+          "frauds_caught": 1491,
+          "fraud_amt_caught": 338223.89,
+          "savings": 280573.89,
+          "pct_of_oracle": 0.6571
+        },
+        "C_plus_CD platt": {
+          "alerts": 12239,
+          "alert_rate": 0.1487,
+          "frauds_caught": 1962,
+          "fraud_amt_caught": 383588.03,
+          "savings": 322393.03,
+          "pct_of_oracle": 0.755
+        },
+        "C_plus_CD raw": {
+          "alerts": 8130,
+          "alert_rate": 0.0988,
+          "frauds_caught": 1738,
+          "fraud_amt_caught": 353251.44,
+          "savings": 312601.44,
+          "pct_of_oracle": 0.7321
+        }
+      }
+    },
+    "10": {
+      "oracle_savings": 413029.89,
+      "models": {
+        "A_base platt": {
+          "alerts": 9091,
+          "alert_rate": 0.1104,
+          "frauds_caught": 1245,
+          "fraud_amt_caught": 315275.6,
+          "savings": 224365.6,
+          "pct_of_oracle": 0.5432
+        },
+        "A_base raw": {
+          "alerts": 6979,
+          "alert_rate": 0.0848,
+          "frauds_caught": 1112,
+          "fraud_amt_caught": 285808.25,
+          "savings": 216018.25,
+          "pct_of_oracle": 0.523
+        },
+        "C_plus_CD platt": {
+          "alerts": 7551,
+          "alert_rate": 0.0917,
+          "frauds_caught": 1620,
+          "fraud_amt_caught": 349176.28,
+          "savings": 273666.28,
+          "pct_of_oracle": 0.6626
+        },
+        "C_plus_CD raw": {
+          "alerts": 4913,
+          "alert_rate": 0.0597,
+          "frauds_caught": 1449,
+          "fraud_amt_caught": 312791.18,
+          "savings": 263661.18,
+          "pct_of_oracle": 0.6384
+        }
+      }
+    }
+  },
+  "diffs": {
+    "savings C_plus_CD platt minus A_base platt, c=1": {
+      "point": 11571.15,
+      "lo": 8400.48,
+      "hi": 15283.62,
+      "supported": true
+    },
+    "savings C_plus_CD platt minus A_base platt, c=2": {
+      "point": 21535.84,
+      "lo": 15700.59,
+      "hi": 27231.59,
+      "supported": true
+    },
+    "savings C_plus_CD platt minus A_base platt, c=5": {
+      "point": 35324.39,
+      "lo": 19362.84,
+      "hi": 55421.14,
+      "supported": true
+    },
+    "savings C_plus_CD platt minus A_base platt, c=10": {
+      "point": 49300.68,
+      "lo": 25979.5,
+      "hi": 83967.65,
+      "supported": true
+    },
+    "savings A_base platt minus A_base raw, c=1": {
+      "point": 2257.8,
+      "lo": -630.6,
+      "hi": 5500.16,
+      "supported": false
+    },
+    "savings A_base platt minus A_base raw, c=2": {
+      "point": 2806.06,
+      "lo": -824.98,
+      "hi": 6968.75,
+      "supported": false
+    },
+    "savings A_base platt minus A_base raw, c=5": {
+      "point": 6494.75,
+      "lo": -643.48,
+      "hi": 15121.32,
+      "supported": false
+    },
+    "savings A_base platt minus A_base raw, c=10": {
+      "point": 8347.35,
+      "lo": -2531.89,
+      "hi": 21710.99,
+      "supported": false
+    },
+    "savings C_plus_CD platt minus C_plus_CD raw, c=1": {
+      "point": 495.13,
+      "lo": -1937.05,
+      "hi": 2933.45,
+      "supported": false
+    },
+    "savings C_plus_CD platt minus C_plus_CD raw, c=2": {
+      "point": 5537.77,
+      "lo": -242.2,
+      "hi": 11775.32,
+      "supported": false
+    },
+    "savings C_plus_CD platt minus C_plus_CD raw, c=5": {
+      "point": 9791.59,
+      "lo": 1052.33,
+      "hi": 19190.62,
+      "supported": true
+    },
+    "savings C_plus_CD platt minus C_plus_CD raw, c=10": {
+      "point": 10005.1,
+      "lo": -1221.25,
+      "hi": 23331.02,
+      "supported": false
+    }
+  }
+}
