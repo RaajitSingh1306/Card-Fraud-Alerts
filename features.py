@@ -48,3 +48,19 @@ def at_rates(y, s, rates=RATES, seed=SEED):
 def env():
     return {"python": platform.python_version(), "pandas": pd.__version__,
             "numpy": np.__version__, "sklearn": sklearn.__version__, "seed": SEED}
+
+
+def causal_features(df):
+    """df sorted by time. Label-free; each row sees only earlier rows of its key."""
+    assert df["TransactionDT"].is_monotonic_increasing
+    out = pd.DataFrame(index=df.index)
+    amt = df["TransactionAmt"]
+    keys = {"card": df["card1"].astype(str),
+            "ca": df["card1"].astype(str) + "_" + df["addr1"].astype(str)}
+    for name, k in keys.items():
+        n = amt.groupby(k).cumcount()
+        out[name + "_n_prior"] = n
+        prev_mean = (amt.groupby(k).cumsum() - amt) / n.replace(0, np.nan)
+        out[name + "_amt_ratio"] = amt / prev_mean
+        out[name + "_gap_s"] = df["TransactionDT"].groupby(k).diff()
+    return out

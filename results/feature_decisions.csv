@@ -4,8 +4,8 @@ TransactionDT raw,drop as feature,test weeks lie beyond train range; used for sp
 prior fraud label on entity,banned,labels arrive up to 120 days late and propagate along entities,decided
 "TransactionAmt, ProductCD",keep,available at scoring time,decided
 "card1-6, addr1-2, dist1-2, P/R_emaildomain",keep,max PSI train-test 0.0228,decided
-C1-C14,"keep, provisional",max PSI 0.0232; look-ahead unchecked,pending uid_probe
-D1-D15,"keep, provisional",max PSI 0.1569; D11 missing 0.458 train vs 0.287 test; look-ahead unchecked,pending uid_probe
+C1-C14,"keep, provisional","max PSI 0.0232; look-ahead unresolved, uid_probe inconclusive",decided: ablation set 1
+D1-D15,"keep, provisional","max PSI 0.1569; D11 missing 0.458 train vs 0.287 test; look-ahead unresolved, uid_probe inconclusive",decided: ablation set 1
 M1-M9,keep,max PSI 0.1465; 6 cols in 0.10-0.25 band,decided
 identity (38 cols),"keep, NaN as missing",PSI <= 0.25; coverage 14-56% by week,decided
 "id_13, id_31",drop,PSI > 0.25: id_13 0.3548; id_31 0.5307,decided
