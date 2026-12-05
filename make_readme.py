@@ -67,6 +67,8 @@ add("Feature decisions table (`results/feature_decisions.csv`):", "")
 table(list(dec.columns), dec.values.tolist())
 add("## Results", "",
     "Model: sklearn HistGradientBoostingClassifier, learning rate %s, up to %d iterations, iteration chosen on valid, fit on train only, seed %d. Intervals: %d resamples of `card1` clusters, 95%% percentile, seed %d." % (g["params"]["learning_rate"], g["params"]["max_iter"], g["env"]["seed"], bt["resamples"], bt["seed"]), "")
+capped = [k for k, v in g["sets"].items() if v["best_iter"] >= g["params"]["max_iter"]]
+add("Sets whose best iteration equals the cap (still improving, so under-trained): %s. Stopped earlier: %s." % (", ".join(capped) or "none", ", ".join("%s (iter %d)" % (k, v["best_iter"]) for k, v in g["sets"].items() if k not in capped) or "none"), "")
 rows = [["no-skill (prevalence)", p4(sp["primary"]["valid"]["rate"]), "", p4(sp["primary"]["test"]["rate"]), ""],
         ["ProductCD rate", p4(bl["valid"]["productcd"]["pr_auc"]), "n/a", p4(bl["test"]["productcd"]["pr_auc"]), "n/a"],
         ["amount bins", p4(bl["valid"]["amount_bins"]["pr_auc"]), "n/a", p4(bl["test"]["amount_bins"]["pr_auc"]), "n/a"]]

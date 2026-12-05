@@ -52,6 +52,8 @@ Feature decisions table (`results/feature_decisions.csv`):
 
 Model: sklearn HistGradientBoostingClassifier, learning rate 0.1, up to 800 iterations, iteration chosen on valid, fit on train only, seed 42. Intervals: 1000 resamples of `card1` clusters, 95% percentile, seed 42.
 
+Sets whose best iteration equals the cap (still improving, so under-trained): A_base, D_plus_V. Stopped earlier: B_causal (iter 750), C_plus_CD (iter 775).
+
 | model | valid PR-AUC | valid 95% CI | test PR-AUC | test 95% CI |
 |---|---|---|---|---|
 | no-skill (prevalence) | 0.0343 |  | 0.0348 |  |
