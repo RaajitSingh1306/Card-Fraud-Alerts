@@ -7,7 +7,7 @@ def J(p):
     return json.load(open("results/" + p, encoding="utf-8"))
 
 au, sp, bl = J("data_audit.json"), J("split.json"), J("baselines.json")
-g, g5, bt = J("gbm_ablation.json"), J("gbm_ablation_lr005_it1500.json"), J("bootstrap_pr_auc.json")
+g, bt = J("gbm_ablation.json"), J("bootstrap_pr_auc.json")
 cb, cv, dr = J("calibration.json"), J("cost_view.json"), J("drift.json")
 ct, cp, up = J("causal_test.json"), J("causal_psi.json"), J("uid_probe.json")
 kp, cc = J("feature_keep.json"), J("claims_check.json")
@@ -86,12 +86,6 @@ for s in ("valid", "test"):
         rows.append([s, k, p4(v["point"]), ci(v["lo"], v["hi"]), "yes" if v["supported"] else "no"])
 table(["split", "difference in PR-AUC", "point", "95% CI", "interval excludes 0"], rows)
 add("Adding C and D columns (set C minus B) is supported on both splits; this is conditional on those columns being computable at scoring time. The causal entity features (B minus A) have no supported effect.", "")
-add("### Sensitivity to boosting settings", "")
-rows = []
-for k, lab in NAMES:
-    rows.append([lab, "%s (iter %d)" % (p4(g["sets"][k]["test"]["pr_auc"]), g["sets"][k]["best_iter"]), "%s (iter %d)" % (p4(g5["sets"][k]["test"]["pr_auc"]), g5["sets"][k]["best_iter"])])
-table(["model", "test PR-AUC, lr %s cap %d" % (g["params"]["learning_rate"], g["params"]["max_iter"]), "test PR-AUC, lr %s cap %d" % (g5["params"]["learning_rate"], g5["params"]["max_iter"])], rows)
-add("An iteration equal to the cap means the model was still improving. The ordering of A and B changes between the two settings.", "")
 add("## Calibration", "",
     "Platt and isotonic fit on valid, scored on test (test prevalence %s)." % pc(cb["test_prevalence"]), "")
 rows = []

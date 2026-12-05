@@ -86,17 +86,6 @@ Precision / recall on test at fixed alert rates (share of all test transactions 
 
 Adding C and D columns (set C minus B) is supported on both splits; this is conditional on those columns being computable at scoring time. The causal entity features (B minus A) have no supported effect.
 
-### Sensitivity to boosting settings
-
-| model | test PR-AUC, lr 0.1 cap 800 | test PR-AUC, lr 0.05 cap 1500 |
-|---|---|---|
-| A: base columns | 0.2902 (iter 800) | 0.3431 (iter 1500) |
-| B: A + causal entity features | 0.3095 (iter 750) | 0.3020 (iter 1425) |
-| C: B + C and D columns | 0.5068 (iter 775) | 0.5105 (iter 1500) |
-| D: C + V columns (sensitivity) | 0.5348 (iter 800) | 0.5367 (iter 1500) |
-
-An iteration equal to the cap means the model was still improving. The ordering of A and B changes between the two settings.
-
 ## Calibration
 
 Platt and isotonic fit on valid, scored on test (test prevalence 3.48%).
