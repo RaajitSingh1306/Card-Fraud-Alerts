@@ -136,7 +136,7 @@ add("## Limitations", "",
     "- Bootstrap clusters are `card1` values; one real entity can span several, so intervals may be somewhat narrow.",
     "- One seed. The wider training variant has not been run. No scoring API is built.", "")
 add("## Reproduce", "",
-    "```", "python run_all.py          # reruns every script in order (about half an hour, mostly gbm.py), then checks %d frozen values" % len(run_all.CHECKS),
+    "```", "python run_all.py          # reruns every script in order (runtime is dominated by gbm.py and varied several-fold between runs on one machine), then checks %d frozen values" % len(run_all.CHECKS),
     "python run_all.py --check  # checks the saved files only (seconds)", "```", "",
     "`claims_check.py` checks %d method claims against the code text (%d failed). Tolerance on PR-AUC is 5e-4; timings vary between runs. "
     "Environment of the saved run: Python %s, pandas %s, numpy %s, scikit-learn %s." % (cc["checked"], cc["failed"], g["env"]["python"], g["env"]["pandas"], g["env"]["numpy"], g["env"]["sklearn"]), "")

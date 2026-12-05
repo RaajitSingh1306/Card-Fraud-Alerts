@@ -162,7 +162,7 @@ Week 26 is partial. Per-week intervals resample `card1` clusters within the week
 ## Reproduce
 
 ```
-python run_all.py          # reruns every script in order (about half an hour, mostly gbm.py), then checks 101 frozen values
+python run_all.py          # reruns every script in order (runtime is dominated by gbm.py and varied several-fold between runs on one machine), then checks 101 frozen values
 python run_all.py --check  # checks the saved files only (seconds)
 ```
 
