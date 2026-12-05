@@ -15,7 +15,7 @@ fs = pd.read_csv("results/feature_screen.csv")
 wk = pd.read_csv("results/drift_by_week.csv")
 dec = pd.read_csv("results/feature_decisions.csv")
 
-n = lambda x: "{:,}".format(int(x))
+n = lambda x: "{:,}".format(int(round(x)))
 p4 = lambda x: "%.4f" % x
 p3 = lambda x: "%.3f" % x
 pc = lambda x: "%.2f%%" % (100 * x)
@@ -38,16 +38,17 @@ add("# Card fraud alerts on IEEE-CIS: time split, PR-AUC, entity-safe features",
     "Ranks card transactions by fraud risk and evaluates on later weeks than it trains on. Primary metric is PR-AUC; "
     "alert quality is shown as precision and recall at fixed alert rates, plus an expected-cost view. "
     "Every number below is generated from files in `results/` by `make_readme.py`.", "")
+add("**Headline (test weeks %d-%d).** Base columns (set A) reach PR-AUC %s [%s] against %s for a ProductCD-only rate and %s for no skill. Adding the causal entity features (set B) has no supported effect (difference %s, 95%% CI %s). Adding the C and D columns (set C) lifts PR-AUC to %s, a gain supported by the bootstrap but conditional on those columns being available at scoring time; at a 1%% alert rate set C flags %s precision and %s recall. Details and caveats follow." % (P_["test"]["weeks"][0], P_["test"]["weeks"][1], p4(bt["test"]["sets"]["A_base"]["pr_auc"]), "%.3f-%.3f" % (bt["test"]["sets"]["A_base"]["lo"], bt["test"]["sets"]["A_base"]["hi"]), p4(bl["test"]["productcd"]["pr_auc"]), p4(sp["primary"]["test"]["rate"]), p4(bt["test"]["diffs"]["B_causal minus A_base"]["point"]), ci(bt["test"]["diffs"]["B_causal minus A_base"]["lo"], bt["test"]["diffs"]["B_causal minus A_base"]["hi"]), p4(bt["test"]["sets"]["C_plus_CD"]["pr_auc"]), p3(g["sets"]["C_plus_CD"]["test"]["at"]["0.01"]["precision"]), p3(g["sets"]["C_plus_CD"]["test"]["at"]["0.01"]["recall"])), "")
 add("## Data", "",
     "Source: https://www.kaggle.com/c/ieee-fraud-detection/data . Competition data cannot be redistributed, so none is shipped: "
     "put `train_transaction.csv` and `train_identity.csv` in `data/` (git-ignored).", "",
     "- %s transactions, %s frauds (%s). Identity table covers %s of transactions." % (n(au["rows"]), n(au["frauds"]), pc(au["fraud_rate"]), pc1(au["identity_cover"])),
-    "- **Data date range:** TransactionDT spans days %.1f to %.1f from an unknown reference; there is no calendar date. Rows are time-sorted (%s); duplicate TransactionIDs: %s." % (au["dt_days_min"], au["dt_days_max"], au["sorted_by_time"], au["dup_transaction_id"]),
+    "- **Data date range:** TransactionDT spans days %.1f to %.1f from an unknown reference; there is no calendar date. Rows are time-sorted (%s); duplicate TransactionIDs: %s." % (au["dt_days_min"], au["dt_days_max"], "yes" if au["sorted_by_time"] else "no", au["dup_transaction_id"]),
     "- Competition test files are unlabelled, so all evaluation happens inside the labelled days.", "")
 add("## Split", "")
 table(["split", "weeks", "days", "rows", "frauds", "fraud rate"],
       [[k, "%d-%d" % tuple(P_[k]["weeks"]), "%.0f-%.0f" % (P_[k]["day_min"], P_[k]["day_max"]), n(P_[k]["rows"]), n(P_[k]["frauds"]), pc(P_[k]["rate"])] for k in ("train", "valid", "test")])
-add("Week = TransactionDT // 7 days; no gap week. Train starts at week %d because weeks 0-%d look like a different mix: "
+add("Week = TransactionDT // 7 days; no gap week. Train starts at week %d because weeks 0-%d look like a different mix (`results/week_mix.csv`): "
     "fraud rate outside ProductCD W is %s in weeks 0-%d and %s from week %d. The cause is not established. "
     "A variant that trains on weeks %d-%d (%s rows) is defined in `split.json` but has not been run." % (P_["train"]["weeks"][0], P_["train"]["weeks"][0] - 1, pc(sp["nonW_fraud_rate_w0_3"]), P_["train"]["weeks"][0] - 1, pc(sp["nonW_fraud_rate_w4_26"]), P_["train"]["weeks"][0], sp["sensitivity_train_w0_17"]["weeks"][0], sp["sensitivity_train_w0_17"]["weeks"][1], n(sp["sensitivity_train_w0_17"]["rows"])), "")
 add("### Labels", "",
@@ -66,7 +67,7 @@ add("Feature decisions table (`results/feature_decisions.csv`):", "")
 table(list(dec.columns), dec.values.tolist())
 add("## Results", "",
     "Model: sklearn HistGradientBoostingClassifier, learning rate %s, up to %d iterations, iteration chosen on valid, fit on train only, seed %d. Intervals: %d resamples of `card1` clusters, 95%% percentile, seed %d." % (g["params"]["learning_rate"], g["params"]["max_iter"], g["env"]["seed"], bt["resamples"], bt["seed"]), "")
-rows = [["no-skill (prevalence)", pc(sp["primary"]["valid"]["rate"]), "", pc(sp["primary"]["test"]["rate"]), ""],
+rows = [["no-skill (prevalence)", p4(sp["primary"]["valid"]["rate"]), "", p4(sp["primary"]["test"]["rate"]), ""],
         ["ProductCD rate", p4(bl["valid"]["productcd"]["pr_auc"]), "n/a", p4(bl["test"]["productcd"]["pr_auc"]), "n/a"],
         ["amount bins", p4(bl["valid"]["amount_bins"]["pr_auc"]), "n/a", p4(bl["test"]["amount_bins"]["pr_auc"]), "n/a"]]
 for k, lab in NAMES:
@@ -135,7 +136,7 @@ add("## Limitations", "",
     "- Bootstrap clusters are `card1` values; one real entity can span several, so intervals may be somewhat narrow.",
     "- One seed. The wider training variant has not been run. No scoring API is built.", "")
 add("## Reproduce", "",
-    "```", "python run_all.py          # reruns every script in order (about half an hour, mostly gbm.py), then checks %d frozen numbers" % len(run_all.CHECKS),
+    "```", "python run_all.py          # reruns every script in order (about half an hour, mostly gbm.py), then checks %d frozen values" % len(run_all.CHECKS),
     "python run_all.py --check  # checks the saved files only (seconds)", "```", "",
     "`claims_check.py` checks %d method claims against the code text (%d failed). Tolerance on PR-AUC is 5e-4; timings vary between runs. "
     "Environment of the saved run: Python %s, pandas %s, numpy %s, scikit-learn %s." % (cc["checked"], cc["failed"], g["env"]["python"], g["env"]["pandas"], g["env"]["numpy"], g["env"]["sklearn"]), "")

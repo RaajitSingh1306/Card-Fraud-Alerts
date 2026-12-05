@@ -2,12 +2,14 @@
 
 Ranks card transactions by fraud risk and evaluates on later weeks than it trains on. Primary metric is PR-AUC; alert quality is shown as precision and recall at fixed alert rates, plus an expected-cost view. Every number below is generated from files in `results/` by `make_readme.py`.
 
+**Headline (test weeks 22-26).** Base columns (set A) reach PR-AUC 0.2902 [0.219-0.380] against 0.0868 for a ProductCD-only rate and 0.0348 for no skill. Adding the causal entity features (set B) has no supported effect (difference 0.0193, 95% CI [-0.016, 0.040]). Adding the C and D columns (set C) lifts PR-AUC to 0.5068, a gain supported by the bootstrap but conditional on those columns being available at scoring time; at a 1% alert rate set C flags 0.832 precision and 0.239 recall. Details and caveats follow.
+
 ## Data
 
 Source: https://www.kaggle.com/c/ieee-fraud-detection/data . Competition data cannot be redistributed, so none is shipped: put `train_transaction.csv` and `train_identity.csv` in `data/` (git-ignored).
 
 - 590,540 transactions, 20,663 frauds (3.50%). Identity table covers 24.4% of transactions.
-- **Data date range:** TransactionDT spans days 1.0 to 183.0 from an unknown reference; there is no calendar date. Rows are time-sorted (True); duplicate TransactionIDs: 0.
+- **Data date range:** TransactionDT spans days 1.0 to 183.0 from an unknown reference; there is no calendar date. Rows are time-sorted (yes); duplicate TransactionIDs: 0.
 - Competition test files are unlabelled, so all evaluation happens inside the labelled days.
 
 ## Split
@@ -18,7 +20,7 @@ Source: https://www.kaggle.com/c/ieee-fraud-detection/data . Competition data ca
 | valid | 18-21 | 126-154 | 77,090 | 2,645 | 3.43% |
 | test | 22-26 | 154-183 | 82,325 | 2,868 | 3.48% |
 
-Week = TransactionDT // 7 days; no gap week. Train starts at week 4 because weeks 0-3 look like a different mix: fraud rate outside ProductCD W is 3.05% in weeks 0-3 and 10.60% from week 4. The cause is not established. A variant that trains on weeks 0-17 (431,125 rows) is defined in `split.json` but has not been run.
+Week = TransactionDT // 7 days; no gap week. Train starts at week 4 because weeks 0-3 look like a different mix (`results/week_mix.csv`): fraud rate outside ProductCD W is 3.05% in weeks 0-3 and 10.60% from week 4. The cause is not established. A variant that trains on weeks 0-17 (431,125 rows) is defined in `split.json` but has not been run.
 
 ### Labels
 
@@ -52,7 +54,7 @@ Model: sklearn HistGradientBoostingClassifier, learning rate 0.1, up to 800 iter
 
 | model | valid PR-AUC | valid 95% CI | test PR-AUC | test 95% CI |
 |---|---|---|---|---|
-| no-skill (prevalence) | 3.43% |  | 3.48% |  |
+| no-skill (prevalence) | 0.0343 |  | 0.0348 |  |
 | ProductCD rate | 0.0771 | n/a | 0.0868 | n/a |
 | amount bins | 0.0493 | n/a | 0.0542 | n/a |
 | A: base columns | 0.4356 | [0.394, 0.479] | 0.2902 | [0.219, 0.380] |
@@ -116,10 +118,10 @@ Rule: alert if p*TransactionAmt > c; an alert on a fraud saves its full amount. 
 
 | c | A alert rate | A savings | C alert rate | C savings | C % of oracle | C minus A [95% CI] | excludes 0 |
 |---|---|---|---|---|---|---|---|
-| 1 | 46.9% | 380,905 | 38.1% | 392,476 | 89.5% | 11,571 [8,400, 15,283] | yes |
-| 2 | 32.8% | 348,766 | 26.4% | 370,302 | 85.0% | 21,535 [15,700, 27,231] | yes |
-| 5 | 18.5% | 287,068 | 14.9% | 322,393 | 75.5% | 35,324 [19,362, 55,421] | yes |
-| 10 | 11.0% | 224,365 | 9.2% | 273,666 | 66.3% | 49,300 [25,979, 83,967] | yes |
+| 1 | 46.9% | 380,906 | 38.1% | 392,477 | 89.5% | 11,571 [8,400, 15,284] | yes |
+| 2 | 32.8% | 348,766 | 26.4% | 370,302 | 85.0% | 21,536 [15,701, 27,232] | yes |
+| 5 | 18.5% | 287,069 | 14.9% | 322,393 | 75.5% | 35,324 [19,363, 55,421] | yes |
+| 10 | 11.0% | 224,366 | 9.2% | 273,666 | 66.3% | 49,301 [25,980, 83,968] | yes |
 
 Platt versus raw savings: 1 of 8 intervals exclude 0. The C minus A difference bundles the causal features with the C and D columns.
 
@@ -160,7 +162,7 @@ Week 26 is partial. Per-week intervals resample `card1` clusters within the week
 ## Reproduce
 
 ```
-python run_all.py          # reruns every script in order (about half an hour, mostly gbm.py), then checks 101 frozen numbers
+python run_all.py          # reruns every script in order (about half an hour, mostly gbm.py), then checks 101 frozen values
 python run_all.py --check  # checks the saved files only (seconds)
 ```
 
