@@ -4,3 +4,7 @@ __pycache__/
 scores/
 results/*.log
 results/*.err
+
+venv/
+.venv/
+.env

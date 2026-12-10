@@ -152,7 +152,12 @@ Week 26 is partial. Per-week intervals resample `card1` clusters within the week
 
 ## Reproduce
 
-```
+```bash
+git clone https://github.com/RaajitSingh1306/Card-Fraud-Alerts.git
+cd Card-Fraud-Alerts
+python -m venv venv
+# Linux / macOS: source venv/bin/activate | Windows (PowerShell): .\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 python run_all.py          # reruns every script in order (runtime is dominated by gbm.py and varied several-fold between runs on one machine), then checks 101 frozen values
 python run_all.py --check  # checks the saved files only (seconds)
 ```
