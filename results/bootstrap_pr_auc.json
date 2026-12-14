@@ -9,51 +9,51 @@
     "clusters": 5931,
     "sets": {
       "A_base": {
-        "pr_auc": 0.4356,
-        "saved_in_gbm_json": 0.4356,
+        "pr_auc": 0.4585,
+        "saved_in_gbm_json": 0.4585,
         "reproduces": true,
-        "lo": 0.3935,
-        "hi": 0.4793
+        "lo": 0.415,
+        "hi": 0.5002
       },
       "B_causal": {
-        "pr_auc": 0.4297,
-        "saved_in_gbm_json": 0.4297,
+        "pr_auc": 0.4324,
+        "saved_in_gbm_json": 0.4324,
         "reproduces": true,
-        "lo": 0.3833,
-        "hi": 0.4775
+        "lo": 0.3858,
+        "hi": 0.4773
       },
       "C_plus_CD": {
-        "pr_auc": 0.5888,
-        "saved_in_gbm_json": 0.5888,
+        "pr_auc": 0.5912,
+        "saved_in_gbm_json": 0.5912,
         "reproduces": true,
-        "lo": 0.5455,
-        "hi": 0.6342
+        "lo": 0.5482,
+        "hi": 0.6351
       },
       "D_plus_V": {
-        "pr_auc": 0.604,
-        "saved_in_gbm_json": 0.604,
+        "pr_auc": 0.611,
+        "saved_in_gbm_json": 0.611,
         "reproduces": true,
-        "lo": 0.5605,
-        "hi": 0.6474
+        "lo": 0.5683,
+        "hi": 0.6561
       }
     },
     "diffs": {
       "B_causal minus A_base": {
-        "point": -0.0059,
-        "lo": -0.0243,
-        "hi": 0.0113,
-        "supported": false
+        "point": -0.026,
+        "lo": -0.0484,
+        "hi": -0.0064,
+        "supported": true
       },
       "C_plus_CD minus B_causal": {
-        "point": 0.1591,
-        "lo": 0.1256,
-        "hi": 0.192,
+        "point": 0.1588,
+        "lo": 0.1223,
+        "hi": 0.1935,
         "supported": true
       },
       "D_plus_V minus C_plus_CD": {
-        "point": 0.0152,
-        "lo": 0.0032,
-        "hi": 0.029,
+        "point": 0.0198,
+        "lo": 0.0058,
+        "hi": 0.0355,
         "supported": true
       }
     }
@@ -63,51 +63,51 @@
     "clusters": 6154,
     "sets": {
       "A_base": {
-        "pr_auc": 0.2902,
-        "saved_in_gbm_json": 0.2902,
+        "pr_auc": 0.3164,
+        "saved_in_gbm_json": 0.3164,
         "reproduces": true,
-        "lo": 0.2186,
-        "hi": 0.3798
+        "lo": 0.2533,
+        "hi": 0.386
       },
       "B_causal": {
-        "pr_auc": 0.3095,
-        "saved_in_gbm_json": 0.3095,
+        "pr_auc": 0.3168,
+        "saved_in_gbm_json": 0.3168,
         "reproduces": true,
-        "lo": 0.2529,
-        "hi": 0.3705
+        "lo": 0.2622,
+        "hi": 0.3765
       },
       "C_plus_CD": {
-        "pr_auc": 0.5068,
-        "saved_in_gbm_json": 0.5068,
+        "pr_auc": 0.5067,
+        "saved_in_gbm_json": 0.5067,
         "reproduces": true,
-        "lo": 0.4562,
-        "hi": 0.5544
+        "lo": 0.4552,
+        "hi": 0.5529
       },
       "D_plus_V": {
-        "pr_auc": 0.5348,
-        "saved_in_gbm_json": 0.5348,
+        "pr_auc": 0.534,
+        "saved_in_gbm_json": 0.534,
         "reproduces": true,
-        "lo": 0.4798,
-        "hi": 0.5851
+        "lo": 0.4795,
+        "hi": 0.5838
       }
     },
     "diffs": {
       "B_causal minus A_base": {
-        "point": 0.0193,
-        "lo": -0.0164,
-        "hi": 0.0403,
+        "point": 0.0004,
+        "lo": -0.0217,
+        "hi": 0.0189,
         "supported": false
       },
       "C_plus_CD minus B_causal": {
-        "point": 0.1972,
-        "lo": 0.1347,
-        "hi": 0.2548,
+        "point": 0.1899,
+        "lo": 0.1246,
+        "hi": 0.2496,
         "supported": true
       },
       "D_plus_V minus C_plus_CD": {
-        "point": 0.028,
-        "lo": 0.0098,
-        "hi": 0.0445,
+        "point": 0.0273,
+        "lo": 0.0099,
+        "hi": 0.044,
         "supported": true
       }
     }

@@ -1,7 +1,7 @@
 # run_all.py - rerun every script in order, then check frozen numbers.
 #   python run_all.py --check   assert frozen numbers against saved files only (seconds)
 #   python run_all.py           rerun everything (about 25-30 min, foreground), then check
-import json, subprocess, sys, time
+import json, os, subprocess, sys, time
 import pandas as pd
 
 SCRIPTS = ["audit.py", "make_split.py", "baselines.py", "feature_screen.py", "feature_decisions.py",
@@ -49,11 +49,12 @@ for sp, nm, e in (("valid", "productcd", 0.0771), ("valid", "amount_bins", 0.049
                   ("test", "productcd", 0.0868), ("test", "amount_bins", 0.0542)):
     add("baseline %s %s PR-AUC" % (sp, nm), lambda sp=sp, nm=nm: P("baselines.json")[sp][nm]["pr_auc"], e, TOL_PR)
 
-# feature screen and decisions
+# feature screen and decisions (validation-only PSI rule: zero test peek)
 add("screen columns", lambda: len(CSV(RD + "feature_screen.csv")), 431)
-add("screen PSI>0.25 columns", lambda: sorted(CSV(RD + "feature_screen.csv").query("psi_tr_te > 0.25")["col"].tolist()), ["id_13", "id_31"])
-add("id_31 PSI train-test", lambda: float(CSV(RD + "feature_screen.csv").set_index("col").loc["id_31", "psi_tr_te"]), 0.5307, TOL_PR)
-add("id_13 PSI train-test", lambda: float(CSV(RD + "feature_screen.csv").set_index("col").loc["id_13", "psi_tr_te"]), 0.3548, TOL_PR)
+add("screen PSI_tr_va>0.25 columns", lambda: sorted(CSV(RD + "feature_screen.csv").query("psi_tr_va > 0.25")["col"].tolist()), ["id_13", "id_31"])
+add("id_31 PSI train-valid", lambda: float(CSV(RD + "feature_screen.csv").set_index("col").loc["id_31", "psi_tr_va"]), 0.3609, TOL_PR)
+add("id_13 PSI train-valid", lambda: float(CSV(RD + "feature_screen.csv").set_index("col").loc["id_13", "psi_tr_va"]), 0.3065, TOL_PR)
+add("feature_keep screen_metric", lambda: P("feature_keep.json")["screen_metric"], "psi_tr_va")
 add("keep columns", lambda: len(P("feature_keep.json")["keep"]), 90)
 add("V sensitivity columns", lambda: len(P("feature_keep.json")["sensitivity_v"]), 339)
 add("PSI-dropped columns", lambda: P("feature_keep.json")["dropped_psi"], ["id_13", "id_31"])
@@ -77,46 +78,53 @@ add("probe rate first row", lambda: P("uid_probe.json")["fraud_given_first_row_o
 
 # gradient boosting, frozen config
 add("gbm learning_rate", lambda: P("gbm_ablation.json")["params"]["learning_rate"], 0.1)
-add("gbm max_iter", lambda: P("gbm_ablation.json")["params"]["max_iter"], 800)
-for nm, v, t, it, pr in (("A_base", 0.4356, 0.2902, 800, 0.5553), ("B_causal", 0.4297, 0.3095, 750, 0.599),
-                         ("C_plus_CD", 0.5888, 0.5068, 775, 0.8323), ("D_plus_V", 0.604, 0.5348, 800, 0.8676)):
+add("gbm max_iter", lambda: P("gbm_ablation.json")["params"]["max_iter"], 1500)
+for nm, v, t, it, pr in (("A_base", 0.4585, 0.3164, 1500, 0.644), ("B_causal", 0.4324, 0.3168, 1475, 0.6197),
+                         ("C_plus_CD", 0.5912, 0.5067, 1450, 0.8457), ("D_plus_V", 0.611, 0.534, 1500, 0.8736)):
     add("%s valid PR-AUC" % nm, lambda nm=nm: P("gbm_ablation.json")["sets"][nm]["valid"]["pr_auc"], v, TOL_PR)
     add("%s test PR-AUC" % nm, lambda nm=nm: P("gbm_ablation.json")["sets"][nm]["test"]["pr_auc"], t, TOL_PR)
     add("%s best_iter" % nm, lambda nm=nm: P("gbm_ablation.json")["sets"][nm]["best_iter"], it)
     add("%s test precision@1%%" % nm, lambda nm=nm: P("gbm_ablation.json")["sets"][nm]["test"]["at"]["0.01"]["precision"], pr, TOL_PR)
 
+# sensitivity w0-17 ablation & persisted production bundle
+for nm, v, t in (("A_base", 0.4474, 0.3529), ("B_causal", 0.437, 0.3475), ("C_plus_CD", 0.5894, 0.5184)):
+    add("sens_w0_17 %s valid PR-AUC" % nm, lambda nm=nm: P("gbm_ablation.json")["sensitivity_w0_17"][nm]["valid"]["pr_auc"], v, TOL_PR)
+    add("sens_w0_17 %s test PR-AUC" % nm, lambda nm=nm: P("gbm_ablation.json")["sensitivity_w0_17"][nm]["test"]["pr_auc"], t, TOL_PR)
+add("persisted fraud_pipeline.joblib exists", lambda: os.path.isfile("models/fraud_pipeline.joblib"), True)
+
 # bootstrap of PR-AUC differences
-BD = {"valid": {"B_causal minus A_base": (-0.0059, False), "C_plus_CD minus B_causal": (0.1591, True), "D_plus_V minus C_plus_CD": (0.0152, True)},
-      "test": {"B_causal minus A_base": (0.0193, False), "C_plus_CD minus B_causal": (0.1972, True), "D_plus_V minus C_plus_CD": (0.028, True)}}
+BD = {"valid": {"B_causal minus A_base": (-0.026, True), "C_plus_CD minus B_causal": (0.1588, True), "D_plus_V minus C_plus_CD": (0.0198, True)},
+      "test": {"B_causal minus A_base": (0.0004, False), "C_plus_CD minus B_causal": (0.1899, True), "D_plus_V minus C_plus_CD": (0.0273, True)}}
 for sp, dd in BD.items():
     for key, (pt, sup) in dd.items():
         add("boot %s %s point" % (sp, key), lambda sp=sp, key=key: P("bootstrap_pr_auc.json")[sp]["diffs"][key]["point"], pt, TOL_PR)
         add("boot %s %s supported" % (sp, key), lambda sp=sp, key=key: P("bootstrap_pr_auc.json")[sp]["diffs"][key]["supported"], sup)
 
 # calibration
-for nm, vals in (("A_base", (0.02944, 0.02976, 0.02996)), ("C_plus_CD", (0.0233, 0.02312, 0.02316))):
+for nm, vals, sup_cnt in (("A_base", (0.02843, 0.02855, 0.0288), 0), ("C_plus_CD", (0.02348, 0.02296, 0.02306), 2)):
     for m, e in zip(("raw", "platt", "isotonic"), vals):
         add("calib %s %s Brier" % (nm, m), lambda nm=nm, m=m: P("calibration.json")["sets"][nm][m]["brier"], e, 6e-5)
     add("calib %s platt PR-AUC equals raw" % nm, lambda nm=nm: P("calibration.json")["sets"][nm]["platt_pr_auc_matches_raw"], True)
-    add("calib %s supported Brier diffs" % nm, lambda nm=nm: sum(1 for v in P("calibration.json")["sets"][nm]["diffs"].values() if v["supported"]), 0)
+    add("calib %s supported Brier diffs" % nm, lambda nm=nm: sum(1 for v in P("calibration.json")["sets"][nm]["diffs"].values() if v["supported"]), sup_cnt)
 
 # cost view
-for c, ca, aa in (("1", 392476.85, 380905.7), ("2", 370302.0, 348766.15), ("5", 322393.03, 287068.64), ("10", 273666.28, 224365.6)):
+for c, ca, aa in (("1", 391803.23, 380456.37), ("2", 367709.32, 343078.23), ("5", 319616.74, 284698.58), ("10", 262666.02, 215372.53)):
     add("cost c=%s C platt savings" % c, lambda c=c: P("cost_view.json")["c"][c]["models"]["C_plus_CD platt"]["savings"], ca, 0.5)
     add("cost c=%s A platt savings" % c, lambda c=c: P("cost_view.json")["c"][c]["models"]["A_base platt"]["savings"], aa, 0.5)
     add("cost c=%s C minus A supported" % c, lambda c=c: P("cost_view.json")["diffs"]["savings C_plus_CD platt minus A_base platt, c=" + c]["supported"], True)
-add("cost platt-vs-raw supported (of 8)", lambda: sum(1 for k, v in P("cost_view.json")["diffs"].items() if "raw" in k and v["supported"]), 1)
+add("cost platt-vs-raw supported (of 8)", lambda: sum(1 for k, v in P("cost_view.json")["diffs"].items() if "raw" in k and v["supported"]), 7)
 
 # drift
-add("score PSI A valid-test", lambda: P("drift.json")["score_psi"]["A_base"]["valid_vs_test"], 0.0064, TOL_PR)
-add("score PSI C valid-test", lambda: P("drift.json")["score_psi"]["C_plus_CD"]["valid_vs_test"], 0.0033, TOL_PR)
-add("score PSI max weekly A", lambda: max(v for k, v in P("drift.json")["score_psi"]["A_base"].items() if k.startswith("w")), 0.0281, TOL_PR)
+add("score PSI A valid-test", lambda: P("drift.json")["score_psi"]["A_base"]["valid_vs_test"], 0.0051, TOL_PR)
+add("score PSI C valid-test", lambda: P("drift.json")["score_psi"]["C_plus_CD"]["valid_vs_test"], 0.0017, TOL_PR)
+add("score PSI max weekly A", lambda: max(v for k, v in P("drift.json")["score_psi"]["A_base"].items() if k.startswith("w")), 0.028, TOL_PR)
 add("w26 rows", lambda: int(wkv("rows", 26)), 2754)
 add("w26 frauds", lambda: int(wkv("frauds", 26)), 119)
-add("A w24 PR-AUC", lambda: wkv("A_base_pr_auc", 24), 0.2374, TOL_PR)
-add("C w18 PR-AUC", lambda: wkv("C_plus_CD_pr_auc", 18), 0.6546, TOL_PR)
-for w, e in ((22, 0.8696), (23, 0.7703), (24, 0.8119), (25, 0.8588), (26, 0.8571)):
+add("A w24 PR-AUC", lambda: wkv("A_base_pr_auc", 24), 0.2667, TOL_PR)
+add("C w18 PR-AUC", lambda: wkv("C_plus_CD_pr_auc", 18), 0.6633, TOL_PR)
+for w, e in ((22, 0.8696), (23, 0.799), (24, 0.8317), (25, 0.8757), (26, 0.8929)):
     add("C w%d precision@1%%" % w, lambda w=w: wkv("C_plus_CD_precision_1pct", w), e, TOL_PR)
+add("README matches results JSON", lambda: subprocess.run([sys.executable, "make_readme.py", "--check"], capture_output=True).returncode, 0)
 
 def run_check():
     n_fail = 0

@@ -9,36 +9,36 @@
       "oracle_savings": 438429.31,
       "models": {
         "A_base platt": {
-          "alerts": 38595,
-          "alert_rate": 0.4688,
-          "frauds_caught": 2379,
-          "fraud_amt_caught": 419500.7,
-          "savings": 380905.7,
-          "pct_of_oracle": 0.8688
+          "alerts": 37653,
+          "alert_rate": 0.4574,
+          "frauds_caught": 2357,
+          "fraud_amt_caught": 418109.37,
+          "savings": 380456.37,
+          "pct_of_oracle": 0.8678
         },
         "A_base raw": {
-          "alerts": 30448,
-          "alert_rate": 0.3699,
-          "frauds_caught": 2230,
-          "fraud_amt_caught": 409095.9,
-          "savings": 378647.9,
-          "pct_of_oracle": 0.8636
+          "alerts": 24565,
+          "alert_rate": 0.2984,
+          "frauds_caught": 2046,
+          "fraud_amt_caught": 392948.38,
+          "savings": 368383.38,
+          "pct_of_oracle": 0.8402
         },
         "C_plus_CD platt": {
-          "alerts": 31360,
-          "alert_rate": 0.3809,
-          "frauds_caught": 2508,
-          "fraud_amt_caught": 423836.85,
-          "savings": 392476.85,
-          "pct_of_oracle": 0.8952
+          "alerts": 30754,
+          "alert_rate": 0.3736,
+          "frauds_caught": 2501,
+          "fraud_amt_caught": 422557.23,
+          "savings": 391803.23,
+          "pct_of_oracle": 0.8937
         },
         "C_plus_CD raw": {
-          "alerts": 21663,
-          "alert_rate": 0.2631,
-          "frauds_caught": 2366,
-          "fraud_amt_caught": 413644.73,
-          "savings": 391981.73,
-          "pct_of_oracle": 0.8941
+          "alerts": 15327,
+          "alert_rate": 0.1862,
+          "frauds_caught": 2212,
+          "fraud_amt_caught": 392652.11,
+          "savings": 377325.11,
+          "pct_of_oracle": 0.8606
         }
       }
     },
@@ -46,36 +46,36 @@
       "oracle_savings": 435561.31,
       "models": {
         "A_base platt": {
-          "alerts": 26968,
-          "alert_rate": 0.3276,
-          "frauds_caught": 2095,
-          "fraud_amt_caught": 402702.15,
-          "savings": 348766.15,
-          "pct_of_oracle": 0.8007
+          "alerts": 26429,
+          "alert_rate": 0.321,
+          "frauds_caught": 2037,
+          "fraud_amt_caught": 395936.23,
+          "savings": 343078.23,
+          "pct_of_oracle": 0.7877
         },
         "A_base raw": {
-          "alerts": 20877,
-          "alert_rate": 0.2536,
-          "frauds_caught": 1934,
-          "fraud_amt_caught": 387714.09,
-          "savings": 345960.09,
-          "pct_of_oracle": 0.7943
+          "alerts": 16791,
+          "alert_rate": 0.204,
+          "frauds_caught": 1781,
+          "fraud_amt_caught": 363336.47,
+          "savings": 329754.47,
+          "pct_of_oracle": 0.7571
         },
         "C_plus_CD platt": {
-          "alerts": 21715,
-          "alert_rate": 0.2638,
-          "frauds_caught": 2342,
-          "fraud_amt_caught": 413732.0,
-          "savings": 370302.0,
-          "pct_of_oracle": 0.8502
+          "alerts": 21323,
+          "alert_rate": 0.259,
+          "frauds_caught": 2318,
+          "fraud_amt_caught": 410355.32,
+          "savings": 367709.32,
+          "pct_of_oracle": 0.8442
         },
         "C_plus_CD raw": {
-          "alerts": 14556,
-          "alert_rate": 0.1768,
-          "frauds_caught": 2142,
-          "fraud_amt_caught": 393876.23,
-          "savings": 364764.23,
-          "pct_of_oracle": 0.8375
+          "alerts": 10349,
+          "alert_rate": 0.1257,
+          "frauds_caught": 1959,
+          "fraud_amt_caught": 363045.0,
+          "savings": 342347.0,
+          "pct_of_oracle": 0.786
         }
       }
     },
@@ -83,36 +83,36 @@
       "oracle_savings": 426985.83,
       "models": {
         "A_base platt": {
-          "alerts": 15262,
-          "alert_rate": 0.1854,
-          "frauds_caught": 1635,
-          "fraud_amt_caught": 363378.64,
-          "savings": 287068.64,
-          "pct_of_oracle": 0.6723
+          "alerts": 14929,
+          "alert_rate": 0.1813,
+          "frauds_caught": 1610,
+          "fraud_amt_caught": 359343.58,
+          "savings": 284698.58,
+          "pct_of_oracle": 0.6668
         },
         "A_base raw": {
-          "alerts": 11530,
-          "alert_rate": 0.1401,
-          "frauds_caught": 1491,
-          "fraud_amt_caught": 338223.89,
-          "savings": 280573.89,
-          "pct_of_oracle": 0.6571
+          "alerts": 9604,
+          "alert_rate": 0.1167,
+          "frauds_caught": 1372,
+          "fraud_amt_caught": 307883.62,
+          "savings": 259863.62,
+          "pct_of_oracle": 0.6086
         },
         "C_plus_CD platt": {
-          "alerts": 12239,
-          "alert_rate": 0.1487,
-          "frauds_caught": 1962,
-          "fraud_amt_caught": 383588.03,
-          "savings": 322393.03,
-          "pct_of_oracle": 0.755
+          "alerts": 11987,
+          "alert_rate": 0.1456,
+          "frauds_caught": 1940,
+          "fraud_amt_caught": 379551.74,
+          "savings": 319616.74,
+          "pct_of_oracle": 0.7485
         },
         "C_plus_CD raw": {
-          "alerts": 8130,
-          "alert_rate": 0.0988,
-          "frauds_caught": 1738,
-          "fraud_amt_caught": 353251.44,
-          "savings": 312601.44,
-          "pct_of_oracle": 0.7321
+          "alerts": 5890,
+          "alert_rate": 0.0715,
+          "frauds_caught": 1594,
+          "fraud_amt_caught": 309753.59,
+          "savings": 280303.59,
+          "pct_of_oracle": 0.6565
         }
       }
     },
@@ -120,112 +120,112 @@
       "oracle_savings": 413029.89,
       "models": {
         "A_base platt": {
-          "alerts": 9091,
-          "alert_rate": 0.1104,
-          "frauds_caught": 1245,
-          "fraud_amt_caught": 315275.6,
-          "savings": 224365.6,
-          "pct_of_oracle": 0.5432
+          "alerts": 9024,
+          "alert_rate": 0.1096,
+          "frauds_caught": 1221,
+          "fraud_amt_caught": 305612.53,
+          "savings": 215372.53,
+          "pct_of_oracle": 0.5214
         },
         "A_base raw": {
-          "alerts": 6979,
-          "alert_rate": 0.0848,
-          "frauds_caught": 1112,
-          "fraud_amt_caught": 285808.25,
-          "savings": 216018.25,
-          "pct_of_oracle": 0.523
+          "alerts": 5936,
+          "alert_rate": 0.0721,
+          "frauds_caught": 1053,
+          "fraud_amt_caught": 263469.99,
+          "savings": 204109.99,
+          "pct_of_oracle": 0.4942
         },
         "C_plus_CD platt": {
-          "alerts": 7551,
-          "alert_rate": 0.0917,
-          "frauds_caught": 1620,
-          "fraud_amt_caught": 349176.28,
-          "savings": 273666.28,
-          "pct_of_oracle": 0.6626
+          "alerts": 7328,
+          "alert_rate": 0.089,
+          "frauds_caught": 1580,
+          "fraud_amt_caught": 335946.02,
+          "savings": 262666.02,
+          "pct_of_oracle": 0.6359
         },
         "C_plus_CD raw": {
-          "alerts": 4913,
-          "alert_rate": 0.0597,
-          "frauds_caught": 1449,
-          "fraud_amt_caught": 312791.18,
-          "savings": 263661.18,
-          "pct_of_oracle": 0.6384
+          "alerts": 3673,
+          "alert_rate": 0.0446,
+          "frauds_caught": 1335,
+          "fraud_amt_caught": 273826.64,
+          "savings": 237096.64,
+          "pct_of_oracle": 0.574
         }
       }
     }
   },
   "diffs": {
     "savings C_plus_CD platt minus A_base platt, c=1": {
-      "point": 11571.15,
-      "lo": 8400.48,
-      "hi": 15283.62,
+      "point": 11346.87,
+      "lo": 7461.26,
+      "hi": 15736.03,
       "supported": true
     },
     "savings C_plus_CD platt minus A_base platt, c=2": {
-      "point": 21535.84,
-      "lo": 15700.59,
-      "hi": 27231.59,
+      "point": 24631.09,
+      "lo": 16813.34,
+      "hi": 33490.49,
       "supported": true
     },
     "savings C_plus_CD platt minus A_base platt, c=5": {
-      "point": 35324.39,
-      "lo": 19362.84,
-      "hi": 55421.14,
+      "point": 34918.15,
+      "lo": 18868.64,
+      "hi": 54322.02,
       "supported": true
     },
     "savings C_plus_CD platt minus A_base platt, c=10": {
-      "point": 49300.68,
-      "lo": 25979.5,
-      "hi": 83967.65,
+      "point": 47293.49,
+      "lo": 22466.92,
+      "hi": 81076.13,
       "supported": true
     },
     "savings A_base platt minus A_base raw, c=1": {
-      "point": 2257.8,
-      "lo": -630.6,
-      "hi": 5500.16,
-      "supported": false
+      "point": 12072.99,
+      "lo": 6492.02,
+      "hi": 18016.18,
+      "supported": true
     },
     "savings A_base platt minus A_base raw, c=2": {
-      "point": 2806.06,
-      "lo": -824.98,
-      "hi": 6968.75,
-      "supported": false
+      "point": 13323.76,
+      "lo": 3192.84,
+      "hi": 26795.06,
+      "supported": true
     },
     "savings A_base platt minus A_base raw, c=5": {
-      "point": 6494.75,
-      "lo": -643.48,
-      "hi": 15121.32,
-      "supported": false
+      "point": 24834.96,
+      "lo": 6569.61,
+      "hi": 51095.85,
+      "supported": true
     },
     "savings A_base platt minus A_base raw, c=10": {
-      "point": 8347.35,
-      "lo": -2531.89,
-      "hi": 21710.99,
+      "point": 11262.54,
+      "lo": -431.74,
+      "hi": 24693.57,
       "supported": false
     },
     "savings C_plus_CD platt minus C_plus_CD raw, c=1": {
-      "point": 495.13,
-      "lo": -1937.05,
-      "hi": 2933.45,
-      "supported": false
+      "point": 14478.13,
+      "lo": 4874.01,
+      "hi": 24968.81,
+      "supported": true
     },
     "savings C_plus_CD platt minus C_plus_CD raw, c=2": {
-      "point": 5537.77,
-      "lo": -242.2,
-      "hi": 11775.32,
-      "supported": false
+      "point": 25362.32,
+      "lo": 12138.57,
+      "hi": 41898.59,
+      "supported": true
     },
     "savings C_plus_CD platt minus C_plus_CD raw, c=5": {
-      "point": 9791.59,
-      "lo": 1052.33,
-      "hi": 19190.62,
+      "point": 39313.15,
+      "lo": 18043.67,
+      "hi": 67267.33,
       "supported": true
     },
     "savings C_plus_CD platt minus C_plus_CD raw, c=10": {
-      "point": 10005.1,
-      "lo": -1221.25,
-      "hi": 23331.02,
-      "supported": false
+      "point": 25569.38,
+      "lo": 7884.84,
+      "hi": 44908.35,
+      "supported": true
     }
   }
 }

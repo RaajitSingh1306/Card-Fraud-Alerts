@@ -1,5 +1,6 @@
 {
  "psi_limit": 0.25,
+ "screen_metric": "psi_tr_va",
  "keep": [
   "TransactionAmt",
   "ProductCD",

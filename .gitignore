@@ -1,5 +1,6 @@
 data/
 __pycache__/
+*.py[cod]
 *.zip
 scores/
 results/*.log
@@ -8,3 +9,6 @@ results/*.err
 venv/
 .venv/
 .env
+.pytest_cache/
+.DS_Store
+Thumbs.db

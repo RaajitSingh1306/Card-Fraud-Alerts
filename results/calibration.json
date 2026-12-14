@@ -9,77 +9,77 @@
   "sets": {
     "A_base": {
       "raw": {
-        "brier": 0.02944,
-        "logloss": 0.12187,
-        "ece": 0.01016,
-        "mean_pred": 0.0317,
-        "pr_auc": 0.2902
+        "brier": 0.02843,
+        "logloss": 0.12554,
+        "ece": 0.01219,
+        "mean_pred": 0.0267,
+        "pr_auc": 0.3164
       },
       "platt": {
-        "brier": 0.02976,
-        "logloss": 0.12041,
-        "ece": 0.00831,
-        "mean_pred": 0.04,
-        "pr_auc": 0.2902
+        "brier": 0.02855,
+        "logloss": 0.11956,
+        "ece": 0.00824,
+        "mean_pred": 0.0378,
+        "pr_auc": 0.3164
       },
       "isotonic": {
-        "brier": 0.02996,
-        "logloss": 0.12098,
-        "ece": 0.00944,
-        "mean_pred": 0.04,
-        "pr_auc": 0.2796
+        "brier": 0.0288,
+        "logloss": 0.1198,
+        "ece": 0.00887,
+        "mean_pred": 0.0378,
+        "pr_auc": 0.3023
       },
       "platt_pr_auc_matches_raw": true,
       "diffs": {
         "brier raw minus platt": {
-          "point": -0.00032,
-          "lo": -0.00132,
-          "hi": 0.00021,
+          "point": -0.00012,
+          "lo": -0.00084,
+          "hi": 0.0003,
           "supported": false
         },
         "brier raw minus isotonic": {
-          "point": -0.00052,
-          "lo": -0.00168,
-          "hi": 0.0001,
+          "point": -0.00037,
+          "lo": -0.00148,
+          "hi": 0.00022,
           "supported": false
         }
       }
     },
     "C_plus_CD": {
       "raw": {
-        "brier": 0.0233,
-        "logloss": 0.09828,
-        "ece": 0.00812,
-        "mean_pred": 0.0267,
-        "pr_auc": 0.5068
+        "brier": 0.02348,
+        "logloss": 0.10645,
+        "ece": 0.01236,
+        "mean_pred": 0.0225,
+        "pr_auc": 0.5067
       },
       "platt": {
-        "brier": 0.02312,
-        "logloss": 0.09505,
-        "ece": 0.00321,
-        "mean_pred": 0.0365,
-        "pr_auc": 0.5068
+        "brier": 0.02296,
+        "logloss": 0.09587,
+        "ece": 0.003,
+        "mean_pred": 0.0354,
+        "pr_auc": 0.5067
       },
       "isotonic": {
-        "brier": 0.02316,
-        "logloss": 0.09441,
-        "ece": 0.00497,
-        "mean_pred": 0.0367,
-        "pr_auc": 0.4931
+        "brier": 0.02306,
+        "logloss": 0.09534,
+        "ece": 0.00406,
+        "mean_pred": 0.0356,
+        "pr_auc": 0.4925
       },
       "platt_pr_auc_matches_raw": true,
       "diffs": {
         "brier raw minus platt": {
-          "point": 0.00018,
-          "lo": -7e-05,
-          "hi": 0.00041,
-          "supported": false
+          "point": 0.00052,
+          "lo": 0.00022,
+          "hi": 0.00079,
+          "supported": true
         },
         "brier raw minus isotonic": {
-          "point": 0.00014,
-          "lo": -0.00021,
-          "hi": 0.00049,
-          "supported": false
+          "point": 0.00042,
+          "lo": 2e-05,
+          "hi": 0.00082,
+          "supported": true
         }
       }
     }
