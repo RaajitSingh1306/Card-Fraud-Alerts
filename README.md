@@ -6,7 +6,7 @@ Ranks card transactions by fraud risk and evaluates on later weeks than it train
 
 ## Data
 
-Source: https://www.kaggle.com/c/ieee-fraud-detection/data . Competition data cannot be redistributed, so none is shipped: put `train_transaction.csv` and `train_identity.csv` in `data/` (git-ignored).
+Source: [IEEE-CIS Fraud Detection](https://www.kaggle.com/c/ieee-fraud-detection/data). Competition data cannot be redistributed, so none is shipped: put `train_transaction.csv` and `train_identity.csv` in `data/` (git-ignored).
 
 - 590,540 transactions, 20,663 frauds (3.50%). Identity table covers 24.4% of transactions.
 - **Data date range:** TransactionDT spans days 1.0 to 183.0 from an unknown reference; there is no calendar date. Rows are time-sorted (yes); duplicate TransactionIDs: 0.
@@ -164,16 +164,49 @@ Week 26 is partial. Per-week intervals resample `card1` clusters within the week
 - Raw `card1` is a feature, so part of the lift can be card memorisation.
 - Bootstrap clusters are `card1` values; one real entity can span several, so intervals may be somewhat narrow.
 
+## Scoring (`scorer.py`)
+
+Score raw or pre-encoded transactions with the persisted `C_plus_CD` + Platt artifact (`models/fraud_pipeline.joblib`):
+
+```python
+import pandas as pd
+from scorer import score_transactions
+
+df = pd.DataFrame([dict(TransactionAmt=150.0, ProductCD="W", card1=9999)])
+out = score_transactions(df, review_cost=2.0)
+```
+
+Returns `p_raw`, `p_fraud`, `expected_loss`, and `alert` (`expected_loss > review_cost`).
+
+## Project Structure
+
+| Path | Role |
+|---|---|
+| `run_all.py` | End-to-end pipeline and `--check` offline verification |
+| `features.py`, `feature_screen.py`, `feature_decisions.py` | Causal entity features and train-valid PSI screen |
+| `gbm.py`, `bootstrap.py`, `calibration.py`, `cost.py`, `drift.py` | Model training, cluster bootstrap, calibration, cost, drift |
+| `scorer.py`, `models/fraud_pipeline.joblib` | Persisted `C_plus_CD` + Platt scorer |
+| `claims_check.py`, `make_readme.py` | Method-claim checks and deterministic README generator |
+| `results/`, `tests/test_checks.py` | Saved JSON/CSV artifacts and 4 offline tests |
+| `.github/workflows/ci.yml`, `fresh_clone_test.sh`, `LICENSE` | GitHub Actions CI, fresh-clone script, MIT license |
+
 ## Reproduce & Verify
 
 ```bash
+git clone https://github.com/RaajitSingh1306/Card-Fraud-Alerts.git
+cd Card-Fraud-Alerts
 python -m venv .venv
 # Linux / macOS: source .venv/bin/activate | Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+pip install pytest
 python run_all.py --check  # fast offline check against saved results (seconds)
-python -m pytest -q        # runs claims_check, run_all --check, and joblib scorer tests
+python -m pytest -q        # runs 4 offline tests (claims_check, run_all --check, make_readme --check, scorer)
 python run_all.py          # full rebuild from data/train_transaction.csv + data/train_identity.csv
 ```
 
-`claims_check.py` checks 45 method claims against the code text (0 failed). Tolerance on PR-AUC is 5e-4. Environment of the saved run: Python 3.15.2, pandas 3.1.1, numpy 2.5.5, scikit-learn 1.9.1. MIT License (`LICENSE`).
+GitHub Actions CI (`.github/workflows/ci.yml`) and `fresh_clone_test.sh` run `python run_all.py --check && python -m pytest -q` (4 tests). `claims_check.py` checks 45 method claims against the code text (0 failed). Tolerance on PR-AUC is 5e-4. Environment of the saved run: Python 3.15.2, pandas 3.1.1, numpy 2.5.5, scikit-learn 1.9.1.
+
+## License
+
+[MIT License](LICENSE)
 
