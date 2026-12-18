@@ -19,6 +19,7 @@ HAS = [
     ("baselines.py", 'tr = df[df["split"] == "train"]'),
     ("baselines.py", 'm = tr.groupby("ProductCD")["isFraud"].mean()'),
     ("baselines.py", "np.linspace(0, 1, 21)[1:-1]"),
+    ("baselines.py", "LogisticRegression("),
     ("feature_screen.py", "np.linspace(0, 1, 11)[1:-1]"),
     ("feature_decisions.py", "LIM = 0.25"),
     ("feature_decisions.py", 'r["psi_tr_va"] <= LIM'),

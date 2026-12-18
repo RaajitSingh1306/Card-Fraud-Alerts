@@ -26,8 +26,8 @@ for name in ("A_base", "C_plus_CD"):
     probs[name + " raw"] = st
 fraud_amt = float((yt * amt).sum())
 out = {"rule": "alert if p*TransactionAmt > c; an alert on a fraud saves its full amount",
-       "assumptions": "loss of a missed fraud = TransactionAmt; c in same units; no fees, recoveries or customer friction",
-       "test_rows": int(len(yt)), "test_frauds": int(yt.sum()), "no_alert_cost_total_fraud_amt": round(fraud_amt, 2), "c": {}}
+       "assumptions": "review costs c in (1, 2, 5, 10) are assumptions; loss of a missed fraud = TransactionAmt; no fees, recoveries or customer friction",
+       "test_rows": int(len(yt)), "test_frauds": int(yt.sum()), "no_alert_cost_total_fraud_amt": round(fraud_amt, 2), "c": {}, "capacity_rates": {}}
 V = {}
 for c in CS:
     oracle = float(np.maximum(amt - c, 0)[yt == 1].sum())
@@ -54,6 +54,32 @@ for a, b in dif:
         lo, hi = np.percentile(boot[(a, b, c)], [2.5, 97.5])
         pt = float(V[(a, c)].sum() - V[(b, c)].sum())
         out["diffs"]["savings %s minus %s, c=%s" % (a, b, c)] = {"point": round(pt, 2), "lo": round(float(lo), 2), "hi": round(float(hi), 2), "supported": bool(lo > 0 or hi < 0)}
+
+# Capacity-constrained cost view at 0.5%, 1%, 2% alert rates (ranked by expected loss p * TransactionAmt)
+for r in (0.005, 0.01, 0.02):
+    k = int(round(r * len(yt)))
+    rk = str(r)
+    out["capacity_rates"][rk] = {"k": k, "models": {}}
+    for m in ("A_base platt", "C_plus_CD platt"):
+        p = probs[m]
+        idx = np.argpartition(p * amt, -k)[-k:]
+        alert = np.zeros(len(yt), dtype=bool)
+        alert[idx] = True
+        fraud_amt_caught = float((yt * amt)[alert].sum())
+        fp_count = int((alert & (yt == 0)).sum())
+        by_c = {}
+        for c in CS:
+            fp_cost = round(float(fp_count * c), 2)
+            all_rev_cost = round(float(k * c), 2)
+            net_savings = round(fraud_amt_caught - all_rev_cost, 2)
+            by_c[str(c)] = {
+                "fraud_amt_caught": round(fraud_amt_caught, 2),
+                "fp_review_cost": fp_cost,
+                "total_review_cost": all_rev_cost,
+                "net_savings": net_savings,
+            }
+        out["capacity_rates"][rk]["models"][m] = by_c
+
 with open("results/cost_view.json", "w", encoding="utf-8", newline="") as f:
     json.dump(out, f, indent=2)
 print("test frauds", out["test_frauds"], "total fraud amt", out["no_alert_cost_total_fraud_amt"])

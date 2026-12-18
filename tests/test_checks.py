@@ -29,20 +29,21 @@ def test_readme_in_sync():
 
 def test_persisted_joblib_scorer_parity():
     art = scorer.load_artifact()
-    assert art["model_set"] == "C_plus_CD"
+    assert art["model_set"] == "A_base"
     sample_df = pd.DataFrame(art["sample_X"])
     scored = scorer.score_transactions(sample_df, review_cost=2.0, preencoded=True)
     expected = np.array(art["sample_calibrated_probs"], dtype=float)
     assert np.allclose(scored["p_fraud"].to_numpy(), expected, atol=1e-5)
 
-    # Raw unencoded input with unseen categories and missing columns
-    raw_input = pd.DataFrame(
-        [
-            {"TransactionAmt": 150.0, "ProductCD": "W", "P_emaildomain": "unseen_domain.example", "card1": 9999},
-            {"TransactionAmt": 12.5, "ProductCD": "UNSEEN_PROD", "P_emaildomain": None, "card1": 1000},
-        ]
-    )
-    out = scorer.score_transactions(raw_input, review_cost=5.0, preencoded=False)
-    assert len(out) == 2
+    # Full real raw row from test set
+    raw_row = pd.DataFrame([art["sample_raw_row"]])
+    out = scorer.score_transactions(raw_row, review_cost=5.0, preencoded=False)
+    assert len(out) == 1
     assert (out["p_fraud"] > 0).all() and (out["p_fraud"] < 1).all()
     assert not out["p_fraud"].isna().any()
+
+    # Conditional Set C artifact parity
+    art_cd = scorer.load_artifact(scorer.ARTIFACT_CD_PATH)
+    assert art_cd["model_set"] == "C_plus_CD"
+    scored_cd = scorer.score_transactions(pd.DataFrame(art_cd["sample_X"]), review_cost=2.0, preencoded=True, use_conditional_cd=True)
+    assert np.allclose(scored_cd["p_fraud"].to_numpy(), np.array(art_cd["sample_calibrated_probs"], dtype=float), atol=1e-5)

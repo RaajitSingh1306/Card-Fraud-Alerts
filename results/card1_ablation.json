@@ -1,0 +1,65 @@
+{
+  "env": {
+    "python": "3.15.2",
+    "pandas": "3.1.1",
+    "numpy": "2.5.5",
+    "sklearn": "1.9.1",
+    "seed": 42
+  },
+  "n_features_with_card1": 61,
+  "n_features_no_card1": 60,
+  "best_iter": 1300,
+  "A_base_with_card1": {
+    "valid_pr_auc": 0.4585,
+    "test_pr_auc": 0.3164
+  },
+  "A_base_no_card1": {
+    "valid_pr_auc": 0.4304,
+    "test_pr_auc": 0.3214,
+    "valid_at": {
+      "0.005": {
+        "k": 385,
+        "tp": 333,
+        "precision": 0.8649,
+        "recall": 0.1259
+      },
+      "0.01": {
+        "k": 771,
+        "tp": 577,
+        "precision": 0.7484,
+        "recall": 0.2181
+      },
+      "0.02": {
+        "k": 1542,
+        "tp": 895,
+        "precision": 0.5804,
+        "recall": 0.3384
+      }
+    },
+    "test_at": {
+      "0.005": {
+        "k": 412,
+        "tp": 316,
+        "precision": 0.767,
+        "recall": 0.1102
+      },
+      "0.01": {
+        "k": 823,
+        "tp": 538,
+        "precision": 0.6537,
+        "recall": 0.1876
+      },
+      "0.02": {
+        "k": 1646,
+        "tp": 790,
+        "precision": 0.48,
+        "recall": 0.2755
+      }
+    }
+  },
+  "delta_no_card1_minus_with_card1": {
+    "valid_pr_auc": -0.0281,
+    "test_pr_auc": 0.005
+  },
+  "seconds": 44
+}

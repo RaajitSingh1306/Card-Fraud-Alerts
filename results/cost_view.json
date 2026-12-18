@@ -1,6 +1,6 @@
 {
   "rule": "alert if p*TransactionAmt > c; an alert on a fraud saves its full amount",
-  "assumptions": "loss of a missed fraud = TransactionAmt; c in same units; no fees, recoveries or customer friction",
+  "assumptions": "review costs c in (1, 2, 5, 10) are assumptions; loss of a missed fraud = TransactionAmt; no fees, recoveries or customer friction",
   "test_rows": 82325,
   "test_frauds": 2868,
   "no_alert_cost_total_fraud_amt": 441297.31,
@@ -150,6 +150,179 @@
           "fraud_amt_caught": 273826.64,
           "savings": 237096.64,
           "pct_of_oracle": 0.574
+        }
+      }
+    }
+  },
+  "capacity_rates": {
+    "0.005": {
+      "k": 412,
+      "models": {
+        "A_base platt": {
+          "1": {
+            "fraud_amt_caught": 88572.04,
+            "fp_review_cost": 251.0,
+            "total_review_cost": 412.0,
+            "net_savings": 88160.04
+          },
+          "2": {
+            "fraud_amt_caught": 88572.04,
+            "fp_review_cost": 502.0,
+            "total_review_cost": 824.0,
+            "net_savings": 87748.04
+          },
+          "5": {
+            "fraud_amt_caught": 88572.04,
+            "fp_review_cost": 1255.0,
+            "total_review_cost": 2060.0,
+            "net_savings": 86512.04
+          },
+          "10": {
+            "fraud_amt_caught": 88572.04,
+            "fp_review_cost": 2510.0,
+            "total_review_cost": 4120.0,
+            "net_savings": 84452.04
+          }
+        },
+        "C_plus_CD platt": {
+          "1": {
+            "fraud_amt_caught": 113556.67,
+            "fp_review_cost": 197.0,
+            "total_review_cost": 412.0,
+            "net_savings": 113144.67
+          },
+          "2": {
+            "fraud_amt_caught": 113556.67,
+            "fp_review_cost": 394.0,
+            "total_review_cost": 824.0,
+            "net_savings": 112732.67
+          },
+          "5": {
+            "fraud_amt_caught": 113556.67,
+            "fp_review_cost": 985.0,
+            "total_review_cost": 2060.0,
+            "net_savings": 111496.67
+          },
+          "10": {
+            "fraud_amt_caught": 113556.67,
+            "fp_review_cost": 1970.0,
+            "total_review_cost": 4120.0,
+            "net_savings": 109436.67
+          }
+        }
+      }
+    },
+    "0.01": {
+      "k": 823,
+      "models": {
+        "A_base platt": {
+          "1": {
+            "fraud_amt_caught": 124423.14,
+            "fp_review_cost": 544.0,
+            "total_review_cost": 823.0,
+            "net_savings": 123600.14
+          },
+          "2": {
+            "fraud_amt_caught": 124423.14,
+            "fp_review_cost": 1088.0,
+            "total_review_cost": 1646.0,
+            "net_savings": 122777.14
+          },
+          "5": {
+            "fraud_amt_caught": 124423.14,
+            "fp_review_cost": 2720.0,
+            "total_review_cost": 4115.0,
+            "net_savings": 120308.14
+          },
+          "10": {
+            "fraud_amt_caught": 124423.14,
+            "fp_review_cost": 5440.0,
+            "total_review_cost": 8230.0,
+            "net_savings": 116193.14
+          }
+        },
+        "C_plus_CD platt": {
+          "1": {
+            "fraud_amt_caught": 163755.07,
+            "fp_review_cost": 435.0,
+            "total_review_cost": 823.0,
+            "net_savings": 162932.07
+          },
+          "2": {
+            "fraud_amt_caught": 163755.07,
+            "fp_review_cost": 870.0,
+            "total_review_cost": 1646.0,
+            "net_savings": 162109.07
+          },
+          "5": {
+            "fraud_amt_caught": 163755.07,
+            "fp_review_cost": 2175.0,
+            "total_review_cost": 4115.0,
+            "net_savings": 159640.07
+          },
+          "10": {
+            "fraud_amt_caught": 163755.07,
+            "fp_review_cost": 4350.0,
+            "total_review_cost": 8230.0,
+            "net_savings": 155525.07
+          }
+        }
+      }
+    },
+    "0.02": {
+      "k": 1646,
+      "models": {
+        "A_base platt": {
+          "1": {
+            "fraud_amt_caught": 171508.01,
+            "fp_review_cost": 1226.0,
+            "total_review_cost": 1646.0,
+            "net_savings": 169862.01
+          },
+          "2": {
+            "fraud_amt_caught": 171508.01,
+            "fp_review_cost": 2452.0,
+            "total_review_cost": 3292.0,
+            "net_savings": 168216.01
+          },
+          "5": {
+            "fraud_amt_caught": 171508.01,
+            "fp_review_cost": 6130.0,
+            "total_review_cost": 8230.0,
+            "net_savings": 163278.01
+          },
+          "10": {
+            "fraud_amt_caught": 171508.01,
+            "fp_review_cost": 12260.0,
+            "total_review_cost": 16460.0,
+            "net_savings": 155048.01
+          }
+        },
+        "C_plus_CD platt": {
+          "1": {
+            "fraud_amt_caught": 209968.86,
+            "fp_review_cost": 1011.0,
+            "total_review_cost": 1646.0,
+            "net_savings": 208322.86
+          },
+          "2": {
+            "fraud_amt_caught": 209968.86,
+            "fp_review_cost": 2022.0,
+            "total_review_cost": 3292.0,
+            "net_savings": 206676.86
+          },
+          "5": {
+            "fraud_amt_caught": 209968.86,
+            "fp_review_cost": 5055.0,
+            "total_review_cost": 8230.0,
+            "net_savings": 201738.86
+          },
+          "10": {
+            "fraud_amt_caught": 209968.86,
+            "fp_review_cost": 10110.0,
+            "total_review_cost": 16460.0,
+            "net_savings": 193508.86
+          }
         }
       }
     }

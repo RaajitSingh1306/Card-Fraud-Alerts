@@ -86,7 +86,13 @@ prev = json.load(open("results/gbm_ablation.json", encoding="utf-8")) if (resume
 res = {"env": env(), "model": "HistGradientBoostingClassifier", "params": P, "split": "primary", "sets": {}, "sensitivity_w0_17": {}}
 
 for name, cols in sets.items():
-    if resume and prev.get("params") == P and name in prev.get("sets", {}) and os.path.exists("scores/" + name + ".npz") and (name != "C_plus_CD" or os.path.exists("models/fraud_pipeline.joblib")):
+    if (
+        resume
+        and prev.get("params") == P
+        and name in prev.get("sets", {})
+        and os.path.exists("scores/" + name + ".npz")
+        and name not in ("A_base", "C_plus_CD")
+    ):
         res["sets"][name] = prev["sets"][name]
         print("reused", name, res["sets"][name]["best_iter"])
         continue
@@ -94,7 +100,7 @@ for name, cols in sets.items():
     np.savez_compressed("scores/" + name + ".npz", valid=pv.astype("float32"), test=pt.astype("float32"))
     res["sets"][name] = info
 
-    if name == "C_plus_CD":
+    if name in ("A_base", "C_plus_CD"):
         # Truncate predictor list to best_it so predict_proba matches staged_predict_proba at best_it
         # (n_iter_ is a read-only property returning len(self._predictors))
         clf._predictors = clf._predictors[: info["best_iter"]]
@@ -105,11 +111,15 @@ for name, cols in sets.items():
         logit_sv = np.log(sv_clip / (1.0 - sv_clip)).reshape(-1, 1)
         platt = LogisticRegression(C=1e6, max_iter=1000).fit(logit_sv, y[va])
         sample_te = X[te].iloc[:5].copy()
+        sample_raw_row = {
+            c: (None if pd.isna(v) else (v.item() if hasattr(v, "item") else v))
+            for c, v in df.loc[te, cols].iloc[0].items()
+        }
         sample_probs = platt.predict_proba(
             np.log(np.clip(pt[:5].astype(float), eps, 1 - eps) / (1 - np.clip(pt[:5].astype(float), eps, 1 - eps))).reshape(-1, 1)
         )[:, 1]
         artifact = {
-            "model_set": "C_plus_CD",
+            "model_set": name,
             "model": clf,
             "platt": platt,
             "features": cols,
@@ -119,10 +129,12 @@ for name, cols in sets.items():
             "valid_pr_auc": info["valid"]["pr_auc"],
             "test_pr_auc": info["test"]["pr_auc"],
             "sample_X": sample_te.to_dict(orient="list"),
+            "sample_raw_row": sample_raw_row,
             "sample_calibrated_probs": [round(float(v), 6) for v in sample_probs],
             "env": env(),
         }
-        joblib.dump(artifact, "models/fraud_pipeline.joblib", compress=3)
+        out_path = "models/fraud_pipeline.joblib" if name == "A_base" else "models/fraud_pipeline_cd.joblib"
+        joblib.dump(artifact, out_path, compress=3)
 
     with open("results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
         json.dump(res, f, indent=2)
@@ -169,4 +181,6 @@ for name in ("A_base", "B_causal", "C_plus_CD"):
     )
 
 b = json.load(open("results/baselines.json", encoding="utf-8"))
+with open("results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
+    json.dump(res, f, indent=2)
 print("baseline ProductCD PR-AUC valid", b["valid"]["productcd"]["pr_auc"], "test", b["test"]["productcd"]["pr_auc"])

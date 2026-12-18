@@ -1,18 +1,19 @@
-"""scorer.py - offline/serving scorer backed by the persisted evaluated artifact (models/fraud_pipeline.joblib)."""
+"""scorer.py - offline/serving scorer backed by the persisted Set A (A_base) artifact (models/fraud_pipeline.joblib)."""
 from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
 
 ARTIFACT_PATH = Path(__file__).resolve().parent / "models" / "fraud_pipeline.joblib"
-_ART = None
+ARTIFACT_CD_PATH = Path(__file__).resolve().parent / "models" / "fraud_pipeline_cd.joblib"
+_ART_CACHE = {}
 
 
 def load_artifact(path: Path = ARTIFACT_PATH):
-    global _ART
-    if _ART is None or path != ARTIFACT_PATH:
-        _ART = joblib.load(path)
-    return _ART
+    key = str(path)
+    if key not in _ART_CACHE:
+        _ART_CACHE[key] = joblib.load(path)
+    return _ART_CACHE[key]
 
 
 def prepare_features(raw_df: pd.DataFrame, art: dict | None = None) -> pd.DataFrame:
@@ -36,8 +37,14 @@ def prepare_features(raw_df: pd.DataFrame, art: dict | None = None) -> pd.DataFr
     return X[cols].astype("float32")
 
 
-def score_transactions(raw_df: pd.DataFrame, review_cost: float = 2.0, preencoded: bool = False) -> pd.DataFrame:
-    art = load_artifact()
+def score_transactions(
+    raw_df: pd.DataFrame,
+    review_cost: float = 2.0,
+    preencoded: bool = False,
+    use_conditional_cd: bool = False,
+) -> pd.DataFrame:
+    path = ARTIFACT_CD_PATH if use_conditional_cd else ARTIFACT_PATH
+    art = load_artifact(path)
     X = raw_df[art["features"]].astype("float32") if preencoded else prepare_features(raw_df, art)
     raw_p = art["model"].predict_proba(X)[:, 1]
     eps = 1e-6
