@@ -1,5 +1,11 @@
 # causal_psi.py - drift of causal features, train vs valid and test
-import json
+import json, os, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)
 import pandas as pd
 from features import load, causal_features
 from feature_screen import psi

@@ -1,5 +1,11 @@
 # causal_test.py - truncate-and-compare look-ahead test for causal_features
-import json
+import json, os, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)
 import numpy as np, pandas as pd
 from features import causal_features
 df = pd.read_csv("data/train_transaction.csv", usecols=["TransactionID", "TransactionDT", "TransactionAmt", "card1", "addr1"])

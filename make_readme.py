@@ -90,7 +90,7 @@ def build_docs():
         "",
     )
     add(
-        "**Key Forensic Finding ([FORENSIC_MEMO.md](FORENSIC_MEMO.md)).** An exploratory entity probe (`uid_probe.py`) shows that entities with a prior fraud default at **%s** (%s rows) versus **%s** (%s rows) for repeat entities whose prior rows were all legitimate -- a 264x gap. "
+        "**Key Forensic Finding ([FORENSIC_MEMO.md](FORENSIC_MEMO.md)).** An exploratory entity probe (`tests/uid_probe.py`) shows that entities with a prior fraud default at **%s** (%s rows) versus **%s** (%s rows) for repeat entities whose prior rows were all legitimate -- a 264x gap. "
         "Because chargeback labels arrive up to 120 days late, `prior_fraud` is banned as an ML feature and framed instead as an operational post-confirmation blocklist / step-up policy."
         % (
             pc(up["fraud_given_prior_fraud_in_uid"]["rate"]),
@@ -189,7 +189,7 @@ def build_docs():
             ["Feature screen uses train-to-valid PSI <= 0.25 (zero test-set peek), dropping id_13 and id_31", "`results/feature_keep.json`, `results/feature_decisions.csv`", "V1-V339 excluded from primary sets due to undocumented Vesta provenance"],
             ["Causal entity features have 0 truncate-and-compare mismatches across 20 cuts", "`results/causal_test.json`", "Cumulative prior counts grow with time (`card_n_prior` PSI 0.142)"],
             ["Set A (`A_base`) reaches test PR-AUC %s; Set C (`C_plus_CD`) reaches %s conditionally" % (p4(bt["test"]["sets"]["A_base"]["pr_auc"]), p4(bt["test"]["sets"]["C_plus_CD"]["pr_auc"])), "`results/gbm_ablation.json`, `results/bootstrap_pr_auc.json`", "Set C gain is conditional on provider C and D columns being available at scoring time without look-ahead"],
-            ["Dropping raw `card1` shows no out-of-time loss on Set A test PR-AUC (%+.4f, to %s, inside ~0.06 CI)" % (c1_ab["delta_no_card1_minus_with_card1"]["test_pr_auc"], p4(c1_ab["A_base_no_card1"]["test_pr_auc"])), "`results/card1_ablation.json`, `card1_ablation.py`", "Valid PR-AUC drops by -0.0281: `card1` helps on nearby weeks and does not survive into later weeks; kept in `A_base` only for ablation continuity"],
+            ["Dropping raw `card1` shows no out-of-time loss on Set A test PR-AUC (%+.4f, to %s, inside ~0.06 CI)" % (c1_ab["delta_no_card1_minus_with_card1"]["test_pr_auc"], p4(c1_ab["A_base_no_card1"]["test_pr_auc"])), "`results/card1_ablation.json`, `tests/card1_ablation.py`", "Valid PR-AUC drops by -0.0281: `card1` helps on nearby weeks and does not survive into later weeks; kept in `A_base` only for ablation continuity"],
             ["Persisted `models/fraud_pipeline.joblib` matches evaluated `A_base` Platt probabilities", "`models/fraud_pipeline.joblib`, `scorer.py`, `tests/test_checks.py`", "Retrospective labels assumed mature at train time; `C_plus_CD` is conditional in `models/fraud_pipeline_cd.joblib`"],
         ],
     )
@@ -228,13 +228,13 @@ def build_docs():
         [
             ["`run_all.py`", "End-to-end pipeline and `--check` offline verification"],
             ["`features.py`, `feature_screen.py`, `feature_decisions.py`", "Causal entity features and train-valid PSI screen"],
-            ["`gbm.py`, `card1_ablation.py`, `bootstrap.py`, `calibration.py`, `cost.py`, `drift.py`", "Model training, card1 ablation, cluster bootstrap, calibration, cost, drift"],
+            ["`gbm.py`, `calibration.py`, `cost.py`", "Model training, calibration, and expected-cost threshold"],
             ["`scorer.py`, `models/fraud_pipeline.joblib`", "Persisted `A_base` + Platt scorer (`C_plus_CD` conditional in `models/fraud_pipeline_cd.joblib`)"],
             ["`rules.sql`, `rules_case_review.py`, `export_excel_queue.py`", "SQLite fraud rules, daily queue cap, oracle review, and Excel pivot/cost workbook"],
             ["`FORENSIC_MEMO.md`, `RESULTS.md`", "One-page repeat-entity forensic memo and full evaluation tables"],
-            ["`claims_check.py`, `make_readme.py`", "Method-claim checks and deterministic README/RESULTS generator"],
-            ["`results/`, `tests/`", "Saved JSON/CSV/Excel artifacts and 8 offline tests"],
-            ["`.github/workflows/ci.yml`, `fresh_clone_test.sh`, `LICENSE`", "GitHub Actions CI, fresh-clone script, MIT license"],
+            ["`make_readme.py`", "Deterministic README/RESULTS generator"],
+            ["`results/`, `tests/`", "Saved JSON/CSV/Excel artifacts, verification/audit scripts, and 8 offline tests"],
+            ["`.github/workflows/ci.yml`, `tests/fresh_clone_test.sh`, `LICENSE`", "GitHub Actions CI, fresh-clone script, MIT license"],
         ],
     )
     add(
@@ -252,8 +252,8 @@ def build_docs():
         "python run_all.py          # full rebuild from data/train_transaction.csv + data/train_identity.csv",
         "```",
         "",
-        "GitHub Actions CI (`.github/workflows/ci.yml`) and `fresh_clone_test.sh` run `python run_all.py --check && python -m pytest -q` (8 tests). "
-        "`claims_check.py` checks %d method claims against the code text (%d failed). Tolerance on PR-AUC is 5e-4. "
+        "GitHub Actions CI (`.github/workflows/ci.yml`) and `tests/fresh_clone_test.sh` run `python run_all.py --check && python -m pytest -q` (8 tests). "
+        "`tests/claims_check.py` checks %d method claims against the code text (%d failed). Tolerance on PR-AUC is 5e-4. "
         "Environment of the saved run: Python %s, pandas %s, numpy %s, scikit-learn %s."
         % (cc["checked"], cc["failed"], g["env"]["python"], g["env"]["pandas"], g["env"]["numpy"], g["env"]["sklearn"]),
         "",

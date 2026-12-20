@@ -13,7 +13,7 @@ import scorer  # noqa: E402
 
 
 def test_claims_check():
-    r = subprocess.run([sys.executable, "claims_check.py"], cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "tests/claims_check.py"], cwd=ROOT, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
 
 

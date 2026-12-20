@@ -4,7 +4,7 @@ Ranks card transactions by fraud risk, evaluates out-of-time on later weeks than
 
 **Headline (test weeks 22-26).** Base columns (set A, primary leakage-free benchmark) reach PR-AUC 0.3164 [0.253-0.386] against 0.1904 for Logistic Regression (set A), 0.0868 for a ProductCD-only rate, and 0.0348 for no skill; at a 1% alert rate set A flags 0.644 precision and 0.185 recall. Dropping raw `card1` from set A lowers valid PR-AUC by -0.0281 (nearby-week memorisation) and moves test PR-AUC by +0.0050 (to 0.3214, well inside the ~0.06 cluster CI -- no loss out-of-time; `A_base` is kept frozen as the primary ablation reference for continuity with sets B/C/D). Adding the causal entity features (set B) changes test PR-AUC by 0.0004 (95% CI [-0.022, 0.019]). Conditional on provider-computed C and D columns being available at scoring time without look-ahead, set C lifts PR-AUC to 0.5067 (0.846 precision, 0.243 recall at 1% alert rate). The evaluated `A_base` model + Platt calibrator is persisted in `models/fraud_pipeline.joblib` and served by default in `scorer.py` (`C_plus_CD` is conditional in `models/fraud_pipeline_cd.joblib`).
 
-**Key Forensic Finding ([FORENSIC_MEMO.md](FORENSIC_MEMO.md)).** An exploratory entity probe (`uid_probe.py`) shows that entities with a prior fraud default at **66.04%** (12,220 rows) versus **0.25%** (312,456 rows) for repeat entities whose prior rows were all legitimate -- a 264x gap. Because chargeback labels arrive up to 120 days late, `prior_fraud` is banned as an ML feature and framed instead as an operational post-confirmation blocklist / step-up policy.
+**Key Forensic Finding ([FORENSIC_MEMO.md](FORENSIC_MEMO.md)).** An exploratory entity probe (`tests/uid_probe.py`) shows that entities with a prior fraud default at **66.04%** (12,220 rows) versus **0.25%** (312,456 rows) for repeat entities whose prior rows were all legitimate -- a 264x gap. Because chargeback labels arrive up to 120 days late, `prior_fraud` is banned as an ML feature and framed instead as an operational post-confirmation blocklist / step-up policy.
 
 ## Data & Time Split
 
@@ -72,7 +72,7 @@ Definition: **unique frauds** = confirmed frauds caught by that rule and by no o
 | Feature screen uses train-to-valid PSI <= 0.25 (zero test-set peek), dropping id_13 and id_31 | `results/feature_keep.json`, `results/feature_decisions.csv` | V1-V339 excluded from primary sets due to undocumented Vesta provenance |
 | Causal entity features have 0 truncate-and-compare mismatches across 20 cuts | `results/causal_test.json` | Cumulative prior counts grow with time (`card_n_prior` PSI 0.142) |
 | Set A (`A_base`) reaches test PR-AUC 0.3164; Set C (`C_plus_CD`) reaches 0.5067 conditionally | `results/gbm_ablation.json`, `results/bootstrap_pr_auc.json` | Set C gain is conditional on provider C and D columns being available at scoring time without look-ahead |
-| Dropping raw `card1` shows no out-of-time loss on Set A test PR-AUC (+0.0050, to 0.3214, inside ~0.06 CI) | `results/card1_ablation.json`, `card1_ablation.py` | Valid PR-AUC drops by -0.0281: `card1` helps on nearby weeks and does not survive into later weeks; kept in `A_base` only for ablation continuity |
+| Dropping raw `card1` shows no out-of-time loss on Set A test PR-AUC (+0.0050, to 0.3214, inside ~0.06 CI) | `results/card1_ablation.json`, `tests/card1_ablation.py` | Valid PR-AUC drops by -0.0281: `card1` helps on nearby weeks and does not survive into later weeks; kept in `A_base` only for ablation continuity |
 | Persisted `models/fraud_pipeline.joblib` matches evaluated `A_base` Platt probabilities | `models/fraud_pipeline.joblib`, `scorer.py`, `tests/test_checks.py` | Retrospective labels assumed mature at train time; `C_plus_CD` is conditional in `models/fraud_pipeline_cd.joblib` |
 
 ## Limitations
@@ -105,13 +105,13 @@ Returns `p_raw`, `p_fraud`, `expected_loss`, and `alert` (`expected_loss > revie
 |---|---|
 | `run_all.py` | End-to-end pipeline and `--check` offline verification |
 | `features.py`, `feature_screen.py`, `feature_decisions.py` | Causal entity features and train-valid PSI screen |
-| `gbm.py`, `card1_ablation.py`, `bootstrap.py`, `calibration.py`, `cost.py`, `drift.py` | Model training, card1 ablation, cluster bootstrap, calibration, cost, drift |
+| `gbm.py`, `calibration.py`, `cost.py` | Model training, calibration, and expected-cost threshold |
 | `scorer.py`, `models/fraud_pipeline.joblib` | Persisted `A_base` + Platt scorer (`C_plus_CD` conditional in `models/fraud_pipeline_cd.joblib`) |
 | `rules.sql`, `rules_case_review.py`, `export_excel_queue.py` | SQLite fraud rules, daily queue cap, oracle review, and Excel pivot/cost workbook |
 | `FORENSIC_MEMO.md`, `RESULTS.md` | One-page repeat-entity forensic memo and full evaluation tables |
-| `claims_check.py`, `make_readme.py` | Method-claim checks and deterministic README/RESULTS generator |
-| `results/`, `tests/` | Saved JSON/CSV/Excel artifacts and 8 offline tests |
-| `.github/workflows/ci.yml`, `fresh_clone_test.sh`, `LICENSE` | GitHub Actions CI, fresh-clone script, MIT license |
+| `make_readme.py` | Deterministic README/RESULTS generator |
+| `results/`, `tests/` | Saved JSON/CSV/Excel artifacts, verification/audit scripts, and 8 offline tests |
+| `.github/workflows/ci.yml`, `tests/fresh_clone_test.sh`, `LICENSE` | GitHub Actions CI, fresh-clone script, MIT license |
 
 ## Reproduce & Verify
 
@@ -127,7 +127,7 @@ python -m pytest -q        # runs 8 offline tests
 python run_all.py          # full rebuild from data/train_transaction.csv + data/train_identity.csv
 ```
 
-GitHub Actions CI (`.github/workflows/ci.yml`) and `fresh_clone_test.sh` run `python run_all.py --check && python -m pytest -q` (8 tests). `claims_check.py` checks 46 method claims against the code text (0 failed). Tolerance on PR-AUC is 5e-4. Environment of the saved run: Python 3.15.2, pandas 3.1.1, numpy 2.5.5, scikit-learn 1.9.1.
+GitHub Actions CI (`.github/workflows/ci.yml`) and `tests/fresh_clone_test.sh` run `python run_all.py --check && python -m pytest -q` (8 tests). `tests/claims_check.py` checks 46 method claims against the code text (0 failed). Tolerance on PR-AUC is 5e-4. Environment of the saved run: Python 3.15.2, pandas 3.1.1, numpy 2.5.5, scikit-learn 1.9.1.
 
 ## License
 

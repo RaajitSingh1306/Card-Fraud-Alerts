@@ -1,5 +1,11 @@
 # claims_check.py - method claims in the README, checked against the code text
-import json, sys
+import json, os, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)
 
 
 def rd(f):
@@ -35,17 +41,17 @@ HAS = [
     ("gbm.py", 'keep["keep"]'),
     ("gbm.py", "load(sens=True)"),
     ("gbm.py", "models/fraud_pipeline.joblib"),
-    ("bootstrap.py", "NB = 1000"),
-    ("bootstrap.py", "np.random.default_rng(SEED)"),
-    ("bootstrap.py", 'cid, uniq = pd.factorize(d["card1"])'),
-    ("bootstrap.py", "ap(y, s[n], sample_weight=w)"),
+    ("tests/bootstrap.py", "NB = 1000"),
+    ("tests/bootstrap.py", "np.random.default_rng(SEED)"),
+    ("tests/bootstrap.py", 'cid, uniq = pd.factorize(d["card1"])'),
+    ("tests/bootstrap.py", "ap(y, s[n], sample_weight=w)"),
     ("calibration.py", "LogisticRegression(C=1e6, max_iter=1000).fit(logit(sv).reshape(-1, 1), yv)"),
     ("calibration.py", 'IsotonicRegression(out_of_bounds="clip", y_min=0, y_max=1).fit(sv, yv)'),
     ("calibration.py", "def ece(y, p, bins=10):"),
     ("cost.py", "alert = p * amt > c"),
     ("cost.py", "CS = [1, 2, 5, 10]"),
-    ("drift.py", "NB = 500"),
-    ("drift.py", "psi(sv, st)"),
+    ("tests/drift.py", "NB = 500"),
+    ("tests/drift.py", "psi(sv, st)"),
 ]
 ABSENT = [
     ("features.py", "prior_fraud"),

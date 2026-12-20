@@ -1,5 +1,11 @@
 # audit.py - data facts, weekly table, weekly mix (frozen expectations come from the project brief)
-import json, os
+import json, os, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)
 import pandas as pd
 os.makedirs("results", exist_ok=True)
 tx = pd.read_csv("data/train_transaction.csv", usecols=["TransactionID", "isFraud", "TransactionDT", "TransactionAmt", "ProductCD"])

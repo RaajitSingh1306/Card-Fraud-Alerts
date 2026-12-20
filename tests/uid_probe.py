@@ -1,5 +1,11 @@
 # uid_probe.py - exploratory entity probe: label propagation and C-column look-ahead
-import json
+import json, os, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)
 import pandas as pd
 cs = ["C%d" % i for i in range(1, 15)]
 df = pd.read_csv("data/train_transaction.csv", usecols=["TransactionID", "isFraud", "TransactionDT", "card1", "addr1", "D1"] + cs)
