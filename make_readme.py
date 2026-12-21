@@ -67,7 +67,7 @@ def build_docs():
         "Dropping raw `card1` from set A lowers valid PR-AUC by %+.4f (nearby-week memorisation) and moves test PR-AUC by %+.4f (to %s, well inside the ~0.06 cluster CI -- no loss out-of-time; `A_base` is kept frozen as the primary ablation reference for continuity with sets B/C/D). "
         "Adding the causal entity features (set B) changes test PR-AUC by %s (95%% CI %s). "
         "Conditional on provider-computed C and D columns being available at scoring time without look-ahead, set C lifts PR-AUC to %s (%s precision, %s recall at 1%% alert rate). "
-        "The evaluated `A_base` model + Platt calibrator is persisted in `models/fraud_pipeline.joblib` and served by default in `scorer.py` (`C_plus_CD` is conditional in `models/fraud_pipeline_cd.joblib`)."
+        "The evaluated `A_base` model + Platt calibrator is persisted in `models/fraud_pipeline.joblib` and served by default in `scorer.py`."
         % (
             P_["test"]["weeks"][0],
             P_["test"]["weeks"][1],
@@ -190,7 +190,7 @@ def build_docs():
             ["Causal entity features have 0 truncate-and-compare mismatches across 20 cuts", "`results/causal_test.json`", "Cumulative prior counts grow with time (`card_n_prior` PSI 0.142)"],
             ["Set A (`A_base`) reaches test PR-AUC %s; Set C (`C_plus_CD`) reaches %s conditionally" % (p4(bt["test"]["sets"]["A_base"]["pr_auc"]), p4(bt["test"]["sets"]["C_plus_CD"]["pr_auc"])), "`results/gbm_ablation.json`, `results/bootstrap_pr_auc.json`", "Set C gain is conditional on provider C and D columns being available at scoring time without look-ahead"],
             ["Dropping raw `card1` shows no out-of-time loss on Set A test PR-AUC (%+.4f, to %s, inside ~0.06 CI)" % (c1_ab["delta_no_card1_minus_with_card1"]["test_pr_auc"], p4(c1_ab["A_base_no_card1"]["test_pr_auc"])), "`results/card1_ablation.json`, `tests/card1_ablation.py`", "Valid PR-AUC drops by -0.0281: `card1` helps on nearby weeks and does not survive into later weeks; kept in `A_base` only for ablation continuity"],
-            ["Persisted `models/fraud_pipeline.joblib` matches evaluated `A_base` Platt probabilities", "`models/fraud_pipeline.joblib`, `scorer.py`, `tests/test_checks.py`", "Retrospective labels assumed mature at train time; `C_plus_CD` is conditional in `models/fraud_pipeline_cd.joblib`"],
+            ["Persisted `models/fraud_pipeline.joblib` matches evaluated `A_base` Platt probabilities", "`models/fraud_pipeline.joblib`, `scorer.py`, `tests/test_checks.py`", "Retrospective labels assumed mature at train time"],
         ],
     )
 
@@ -208,7 +208,7 @@ def build_docs():
     add(
         "## Scoring (`scorer.py`)",
         "",
-        "Score full-row transactions with the persisted `A_base` + Platt artifact (`models/fraud_pipeline.joblib`; pass `use_conditional_cd=True` for `C_plus_CD`):",
+        "Score full-row transactions with the persisted `A_base` + Platt artifact (`models/fraud_pipeline.joblib`):",
         "",
         "```python",
         "import pandas as pd",
@@ -229,7 +229,7 @@ def build_docs():
             ["`run_all.py`", "End-to-end pipeline and `--check` offline verification"],
             ["`features.py`, `feature_screen.py`, `feature_decisions.py`", "Causal entity features and train-valid PSI screen"],
             ["`gbm.py`, `calibration.py`, `cost.py`", "Model training, calibration, and expected-cost threshold"],
-            ["`scorer.py`, `models/fraud_pipeline.joblib`", "Persisted `A_base` + Platt scorer (`C_plus_CD` conditional in `models/fraud_pipeline_cd.joblib`)"],
+            ["`scorer.py`, `models/fraud_pipeline.joblib`", "Persisted `A_base` + Platt scorer"],
             ["`rules.sql`, `rules_case_review.py`, `export_excel_queue.py`", "SQLite fraud rules, daily queue cap, oracle review, and Excel pivot/cost workbook"],
             ["`FORENSIC_MEMO.md`, `RESULTS.md`", "One-page repeat-entity forensic memo and full evaluation tables"],
             ["`make_readme.py`", "Deterministic README/RESULTS generator"],

@@ -5,7 +5,6 @@ import numpy as np
 import pandas as pd
 
 ARTIFACT_PATH = Path(__file__).resolve().parent / "models" / "fraud_pipeline.joblib"
-ARTIFACT_CD_PATH = Path(__file__).resolve().parent / "models" / "fraud_pipeline_cd.joblib"
 _ART_CACHE = {}
 
 
@@ -41,10 +40,8 @@ def score_transactions(
     raw_df: pd.DataFrame,
     review_cost: float = 2.0,
     preencoded: bool = False,
-    use_conditional_cd: bool = False,
 ) -> pd.DataFrame:
-    path = ARTIFACT_CD_PATH if use_conditional_cd else ARTIFACT_PATH
-    art = load_artifact(path)
+    art = load_artifact(ARTIFACT_PATH)
     X = raw_df[art["features"]].astype("float32") if preencoded else prepare_features(raw_df, art)
     raw_p = art["model"].predict_proba(X)[:, 1]
     eps = 1e-6

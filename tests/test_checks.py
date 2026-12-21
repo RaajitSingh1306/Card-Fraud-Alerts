@@ -41,9 +41,3 @@ def test_persisted_joblib_scorer_parity():
     assert len(out) == 1
     assert (out["p_fraud"] > 0).all() and (out["p_fraud"] < 1).all()
     assert not out["p_fraud"].isna().any()
-
-    # Conditional Set C artifact parity
-    art_cd = scorer.load_artifact(scorer.ARTIFACT_CD_PATH)
-    assert art_cd["model_set"] == "C_plus_CD"
-    scored_cd = scorer.score_transactions(pd.DataFrame(art_cd["sample_X"]), review_cost=2.0, preencoded=True, use_conditional_cd=True)
-    assert np.allclose(scored_cd["p_fraud"].to_numpy(), np.array(art_cd["sample_calibrated_probs"], dtype=float), atol=1e-5)

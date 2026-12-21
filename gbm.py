@@ -100,7 +100,7 @@ for name, cols in sets.items():
     np.savez_compressed("scores/" + name + ".npz", valid=pv.astype("float32"), test=pt.astype("float32"))
     res["sets"][name] = info
 
-    if name in ("A_base", "C_plus_CD"):
+    if name == "A_base":
         # Truncate predictor list to best_it so predict_proba matches staged_predict_proba at best_it
         # (n_iter_ is a read-only property returning len(self._predictors))
         clf._predictors = clf._predictors[: info["best_iter"]]
@@ -133,7 +133,7 @@ for name, cols in sets.items():
             "sample_calibrated_probs": [round(float(v), 6) for v in sample_probs],
             "env": env(),
         }
-        out_path = "models/fraud_pipeline.joblib" if name == "A_base" else "models/fraud_pipeline_cd.joblib"
+        out_path = "models/fraud_pipeline.joblib"
         joblib.dump(artifact, out_path, compress=3)
 
     with open("results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
