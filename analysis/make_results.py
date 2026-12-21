@@ -1,8 +1,8 @@
-"""make_results.py - Generates RESULTS.md strictly from saved results/ artifacts.
+"""make_results.py - Generates the <!-- RESULTS:START --> block in README.md strictly from saved results/ artifacts.
 
 Usage:
-    python analysis/make_results.py          # regenerate RESULTS.md
-    python analysis/make_results.py --check  # verify RESULTS.md & README.md headline numbers
+    python analysis/make_results.py          # regenerate the results block in README.md
+    python analysis/make_results.py --check  # verify README.md generated block & headline numbers
 """
 import json
 import sys
@@ -100,10 +100,7 @@ def build_docs() -> tuple[str, list[str]]:
         add("")
 
     add(
-        "# Detailed Results -- Card Fraud Alerts (IEEE-CIS)",
-        "",
-        "Every number below is generated from saved files in `results/` by `analysis/make_results.py` and verified offline via `python run_all.py --check`. "
-        "See [README.md](README.md) for the one-screen overview.",
+        "_Every number in Sections 1-12 below is generated from saved files in `results/` by `analysis/make_results.py` and verified offline via `python run_all.py --check`. Do not edit by hand._",
         "",
     )
 
@@ -309,34 +306,67 @@ def build_docs() -> tuple[str, list[str]]:
         "",
     )
 
-    results_text = "\n".join(buf) + "\n"
+    results_text = "\n".join(buf).rstrip() + "\n"
     assert "{" not in results_text and "}" not in results_text
     headline_tokens = [
-        p4(bt["test"]["sets"]["A_base"]["pr_auc"]),
-        p4(bl["test"]["logistic_a_base"]["pr_auc"]),
+        n(P_["test"]["rows"]),
         p4(bl["test"]["productcd"]["pr_auc"]),
+        p3(bl["test"]["productcd"]["at"]["0.01"]["precision"]),
+        p3(bl["test"]["productcd"]["at"]["0.01"]["recall"]),
+        p4(bl["test"]["logistic_a_base"]["pr_auc"]),
+        p3(bl["test"]["logistic_a_base"]["at"]["0.01"]["precision"]),
+        p3(bl["test"]["logistic_a_base"]["at"]["0.01"]["recall"]),
+        p4(bt["test"]["sets"]["A_base"]["pr_auc"]),
+        p3(g["sets"]["A_base"]["test"]["at"]["0.01"]["precision"]),
+        p3(g["sets"]["A_base"]["test"]["at"]["0.01"]["recall"]),
         p4(bt["test"]["sets"]["C_plus_CD"]["pr_auc"]),
+        p3(g["sets"]["C_plus_CD"]["test"]["at"]["0.01"]["precision"]),
+        p3(g["sets"]["C_plus_CD"]["test"]["at"]["0.01"]["recall"]),
+        n(up["fraud_given_prior_fraud_in_uid"]["rows"]),
+        n(up["fraud_given_prior_rows_all_legit"]["rows"]),
         pc(pf_rate),
         pc(cl_rate),
+        "%.0fx" % (pf_rate / cl_rate),
     ]
     return results_text, headline_tokens
 
 
+START_TAG = "<!-- RESULTS:START -->"
+END_TAG = "<!-- RESULTS:END -->"
+
+
 if __name__ == "__main__":
     results_text, headline_tokens = build_docs()
-    results_path = ROOT / "RESULTS.md"
+    legacy_results_path = ROOT / "RESULTS.md"
     readme_path = ROOT / "README.md"
+    if not readme_path.exists():
+        print("FAIL: README.md does not exist.")
+        sys.exit(1)
+    readme_text = readme_path.read_text(encoding="utf-8")
+    if START_TAG not in readme_text or END_TAG not in readme_text:
+        print(f"FAIL: README.md missing {START_TAG} / {END_TAG} markers.")
+        sys.exit(1)
+
+    before, rest = readme_text.split(START_TAG, 1)
+    _, after = rest.split(END_TAG, 1)
+    updated_readme = f"{before}{START_TAG}\n{results_text.rstrip()}\n{END_TAG}{after}"
+
     if "--check" in sys.argv:
-        cur_res = results_path.read_text(encoding="ascii") if results_path.exists() else ""
-        if cur_res != results_text:
-            print("FAIL: RESULTS.md out of sync with results/. Run: python analysis/make_results.py")
+        if legacy_results_path.exists():
+            print("FAIL: Legacy RESULTS.md still exists; results are merged into README.md.")
             sys.exit(1)
-        readme_text = readme_path.read_text(encoding="utf-8") if readme_path.exists() else ""
-        missing = [tok for tok in headline_tokens if tok not in readme_text]
+        if readme_text != updated_readme:
+            print("FAIL: README.md results block out of sync with results/. Run: python analysis/make_results.py")
+            sys.exit(1)
+        missing = [tok for tok in headline_tokens if tok not in before]
         if missing:
-            print(f"FAIL: README.md missing headline values from results/: {missing}")
+            print(f"FAIL: README.md headline section missing values from results/: {missing}")
             sys.exit(1)
-        print("PASS: RESULTS.md matches results/ and README.md headline numbers match.")
+        print("PASS: README.md results block and headline numbers match results/.")
         sys.exit(0)
-    results_path.write_text(results_text, encoding="ascii", newline="\n")
-    print("RESULTS.md written,", len(results_text), "chars")
+
+    results_text.encode("ascii")  # ensure generated results block stays pure ASCII
+    readme_path.write_text(updated_readme, encoding="utf-8", newline="\n")
+    if legacy_results_path.exists():
+        legacy_results_path.unlink()
+    print("README.md written,", len(updated_readme), "chars")

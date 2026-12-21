@@ -124,7 +124,7 @@ add("A w24 PR-AUC", lambda: wkv("A_base_pr_auc", 24), 0.2667, TOL_PR)
 add("C w18 PR-AUC", lambda: wkv("C_plus_CD_pr_auc", 18), 0.6633, TOL_PR)
 for w, e in ((22, 0.8696), (23, 0.799), (24, 0.8317), (25, 0.8757), (26, 0.8929)):
     add("C w%d precision@1%%" % w, lambda w=w: wkv("C_plus_CD_precision_1pct", w), e, TOL_PR)
-add("RESULTS/README matches results JSON", lambda: subprocess.run([sys.executable, "analysis/make_results.py", "--check"], capture_output=True).returncode, 0)
+add("README matches results JSON", lambda: subprocess.run([sys.executable, "analysis/make_results.py", "--check"], capture_output=True).returncode, 0)
 
 def run_check():
     n_fail = 0
