@@ -2,19 +2,19 @@
 import json, os, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-os.chdir(ROOT)
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 import pandas as pd
-os.makedirs("results", exist_ok=True)
-tx = pd.read_csv("data/train_transaction.csv", usecols=["TransactionID", "isFraud", "TransactionDT", "TransactionAmt", "ProductCD"])
-idn = pd.read_csv("data/train_identity.csv", usecols=["TransactionID"])
+from src.features import ROOT  # noqa: E402
+os.makedirs(ROOT / "results", exist_ok=True)
+tx = pd.read_csv(ROOT / "data/train_transaction.csv", usecols=["TransactionID", "isFraud", "TransactionDT", "TransactionAmt", "ProductCD"])
+idn = pd.read_csv(ROOT / "data/train_identity.csv", usecols=["TransactionID"])
 day = 86400
 wk = (tx["TransactionDT"] // (7 * day)).astype(int)
 weekly = tx.groupby(wk)["isFraud"].agg(rows="size", frauds="sum", rate="mean")
 weekly.index.name = "week"
-weekly.to_csv("results/weekly_table.csv", float_format="%.5f")
+weekly.to_csv(ROOT / "results/weekly_table.csv", float_format="%.5f")
 prod = tx.groupby("ProductCD")["isFraud"].agg(rows="size", rate="mean")
 a = {
  "rows": int(len(tx)), "frauds": int(tx["isFraud"].sum()),
@@ -50,7 +50,7 @@ chk = [
  ("w4_rows", 24041, a["weekly_rows_w0_w4_w26"][4]), ("w26_rows", 2754, a["weekly_rows_w0_w4_w26"][5]),
 ]
 a["checks"] = [{"name": n, "expected": e, "actual": v, "match": e == v} for n, e, v in chk]
-with open("results/data_audit.json", "w", encoding="utf-8", newline="") as f:
+with open(ROOT / "results/data_audit.json", "w", encoding="utf-8", newline="") as f:
     json.dump(a, f, indent=2)
 tx["week"] = wk
 tx["has_id"] = tx["TransactionID"].isin(idn["TransactionID"])
@@ -65,5 +65,5 @@ mix = pd.DataFrame({
  "rate_W": w.groupby("week")["isFraud"].mean(),
  "rate_nonW": n.groupby("week")["isFraud"].mean(),
 })
-mix.to_csv("results/week_mix.csv", float_format="%.4f")
+mix.to_csv(ROOT / "results/week_mix.csv", float_format="%.4f")
 print("MISMATCHES:", sum(1 for c in a["checks"] if not c["match"]))

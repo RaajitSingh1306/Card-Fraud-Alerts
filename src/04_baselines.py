@@ -1,12 +1,18 @@
 # baselines.py - ProductCD-only, amount-only, and Set A logistic regression baselines, fit on train only
-import json, re
+import json, re, sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import numpy as np
 import pandas as pd
 from pandas.api.types import is_numeric_dtype
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
-from features import load, pr_auc, at_rates, env, SEED
+from src.features import ROOT, SEED, at_rates, env, load, pr_auc  # noqa: E402
 
 df = load()
 tr = df[df["split"] == "train"]
@@ -18,11 +24,11 @@ def abin(x):
 am = pd.Series(tr["isFraud"].values).groupby(abin(tr["TransactionAmt"].values)).mean()
 
 # Logistic regression baseline on Set A (A_base) columns, fit on train only
-keep = json.load(open("results/feature_keep.json", encoding="utf-8"))
+keep = json.load(open(ROOT / "results/feature_keep.json", encoding="utf-8"))
 isCD = lambda c: re.fullmatch(r"[CD]\d+", c) is not None
 base_cols = [c for c in keep["keep"] if not isCD(c)]
-tx_full = pd.read_csv("data/train_transaction.csv")
-id_full = pd.read_csv("data/train_identity.csv")
+tx_full = pd.read_csv(ROOT / "data/train_transaction.csv")
+id_full = pd.read_csv(ROOT / "data/train_identity.csv")
 full = df[["TransactionID", "split", "isFraud"]].merge(tx_full, on=["TransactionID", "isFraud"], how="left").merge(id_full, on="TransactionID", how="left")
 del tx_full, id_full
 tr_m = (full["split"] == "train").values
@@ -56,7 +62,7 @@ for name in ("valid", "test"):
                  "productcd": {"pr_auc": round(pr_auc(y, s1), 4), "at": at_rates(y, s1)},
                  "amount_bins": {"pr_auc": round(pr_auc(y, s2), 4), "at": at_rates(y, s2)},
                  "logistic_a_base": {"pr_auc": round(pr_auc(y, s3), 4), "at": at_rates(y, s3)}}
-with open("results/baselines.json", "w", encoding="utf-8", newline="") as f:
+with open(ROOT / "results/baselines.json", "w", encoding="utf-8", newline="") as f:
     json.dump(out, f, indent=2)
 for name in ("valid", "test"):
     o = out[name]

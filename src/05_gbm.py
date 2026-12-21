@@ -1,19 +1,25 @@
 # gbm.py - gradient-boosting ablation A/B/C/D, fit on train, iteration chosen on valid
 # Also runs the weeks 0-17 sensitivity training split (sens=True) and persists models/fraud_pipeline.joblib.
 import json, os, re, sys, time
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import joblib
 import numpy as np, pandas as pd
 from pandas.api.types import is_numeric_dtype
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
-from features import load, causal_features, pr_auc, at_rates, env, SEED
+from src.features import ROOT, SEED, at_rates, causal_features, env, load, pr_auc  # noqa: E402
 
-os.makedirs("scores", exist_ok=True)
-os.makedirs("models", exist_ok=True)
+os.makedirs(ROOT / "scores", exist_ok=True)
+os.makedirs(ROOT / "models", exist_ok=True)
 
-keep = json.load(open("results/feature_keep.json", encoding="utf-8"))
-tx = pd.read_csv("data/train_transaction.csv")
-idn = pd.read_csv("data/train_identity.csv")
+keep = json.load(open(ROOT / "results/feature_keep.json", encoding="utf-8"))
+tx = pd.read_csv(ROOT / "data/train_transaction.csv")
+idn = pd.read_csv(ROOT / "data/train_identity.csv")
 sp_prim = load()[["TransactionID", "split"]]
 sp_sens = load(sens=True)[["TransactionID", "split"]].rename(columns={"split": "split_sens"})
 df = tx.merge(idn, on="TransactionID", how="left").merge(sp_prim, on="TransactionID", how="left").merge(sp_sens, on="TransactionID", how="left")
@@ -82,7 +88,7 @@ def fit_and_eval(cols, train_mask):
 
 
 resume = "--resume" in sys.argv
-prev = json.load(open("results/gbm_ablation.json", encoding="utf-8")) if (resume and os.path.exists("results/gbm_ablation.json")) else {}
+prev = json.load(open(ROOT / "results/gbm_ablation.json", encoding="utf-8")) if (resume and (ROOT / "results/gbm_ablation.json").exists()) else {}
 res = {"env": env(), "model": "HistGradientBoostingClassifier", "params": P, "split": "primary", "sets": {}, "sensitivity_w0_17": {}}
 
 for name, cols in sets.items():
@@ -90,14 +96,14 @@ for name, cols in sets.items():
         resume
         and prev.get("params") == P
         and name in prev.get("sets", {})
-        and os.path.exists("scores/" + name + ".npz")
+        and (ROOT / ("scores/" + name + ".npz")).exists()
         and name not in ("A_base", "C_plus_CD")
     ):
         res["sets"][name] = prev["sets"][name]
         print("reused", name, res["sets"][name]["best_iter"])
         continue
     clf, X, cat, vocabs, pv, pt, info = fit_and_eval(cols, tr)
-    np.savez_compressed("scores/" + name + ".npz", valid=pv.astype("float32"), test=pt.astype("float32"))
+    np.savez_compressed(ROOT / ("scores/" + name + ".npz"), valid=pv.astype("float32"), test=pt.astype("float32"))
     res["sets"][name] = info
 
     if name == "A_base":
@@ -134,9 +140,9 @@ for name, cols in sets.items():
             "env": env(),
         }
         out_path = "models/fraud_pipeline.joblib"
-        joblib.dump(artifact, out_path, compress=3)
+        joblib.dump(artifact, ROOT / out_path, compress=3)
 
-    with open("results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
+    with open(ROOT / "results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
         json.dump(res, f, indent=2)
     print(
         name,
@@ -156,15 +162,15 @@ for name, cols in sets.items():
 
 # Sensitivity run: train on weeks 0-17 (sens=True) for primary sets A_base, B_causal, C_plus_CD
 for name in ("A_base", "B_causal", "C_plus_CD"):
-    if resume and prev.get("params") == P and name in prev.get("sensitivity_w0_17", {}) and os.path.exists("scores/sens_" + name + ".npz"):
+    if resume and prev.get("params") == P and name in prev.get("sensitivity_w0_17", {}) and (ROOT / ("scores/sens_" + name + ".npz")).exists():
         res["sensitivity_w0_17"][name] = prev["sensitivity_w0_17"][name]
         print("reused [sens w0-17]", name, res["sensitivity_w0_17"][name]["best_iter"])
         continue
     cols = sets[name]
     _, _, _, _, pv_s, pt_s, info_s = fit_and_eval(cols, tr_sens)
-    np.savez_compressed("scores/sens_" + name + ".npz", valid=pv_s.astype("float32"), test=pt_s.astype("float32"))
+    np.savez_compressed(ROOT / ("scores/sens_" + name + ".npz"), valid=pv_s.astype("float32"), test=pt_s.astype("float32"))
     res["sensitivity_w0_17"][name] = info_s
-    with open("results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
+    with open(ROOT / "results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
         json.dump(res, f, indent=2)
     print(
         "[sens w0-17]",
@@ -180,7 +186,7 @@ for name in ("A_base", "B_causal", "C_plus_CD"):
         flush=True,
     )
 
-b = json.load(open("results/baselines.json", encoding="utf-8"))
-with open("results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
+b = json.load(open(ROOT / "results/baselines.json", encoding="utf-8"))
+with open(ROOT / "results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
     json.dump(res, f, indent=2)
 print("baseline ProductCD PR-AUC valid", b["valid"]["productcd"]["pr_auc"], "test", b["test"]["productcd"]["pr_auc"])

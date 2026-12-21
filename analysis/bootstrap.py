@@ -1,19 +1,18 @@
 # bootstrap.py - cluster bootstrap (card1) of PR-AUC and signed differences
-import json, os, sys
+import json, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-os.chdir(ROOT)
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 import numpy as np, pandas as pd
 from sklearn.metrics import average_precision_score as ap
-from features import load, SEED
+from src.features import ROOT, SEED, load  # noqa: E402
 NB = 1000
 df = load(cols=["card1"])
-res = json.load(open("results/gbm_ablation.json", encoding="utf-8"))
+res = json.load(open(ROOT / "results/gbm_ablation.json", encoding="utf-8"))
 names = ["A_base", "B_causal", "C_plus_CD", "D_plus_V"]
-sc = {n: np.load("scores/" + n + ".npz") for n in names}
+sc = {n: np.load(ROOT / ("scores/" + n + ".npz")) for n in names}
 pairs = [("B_causal", "A_base"), ("C_plus_CD", "B_causal"), ("D_plus_V", "C_plus_CD")]
 rng = np.random.default_rng(SEED)
 out = {"resamples": NB, "seed": SEED, "unit": "card1 clusters", "interval": "95% percentile",
@@ -51,5 +50,5 @@ for split in ("valid", "test"):
         print("  ", n, r["pr_auc"], "[", r["lo"], r["hi"], "]", "reproduces" if r["reproduces"] else "DIFF vs " + str(r["saved_in_gbm_json"]))
     for k, v in o["diffs"].items():
         print("  ", k, v["point"], "[", v["lo"], v["hi"], "]", "supported" if v["supported"] else "not supported")
-with open("results/bootstrap_pr_auc.json", "w", encoding="utf-8", newline="") as f:
+with open(ROOT / "results/bootstrap_pr_auc.json", "w", encoding="utf-8", newline="") as f:
     json.dump(out, f, indent=2)

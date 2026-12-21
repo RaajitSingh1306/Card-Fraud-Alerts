@@ -1,14 +1,14 @@
 # uid_probe.py - exploratory entity probe: label propagation and C-column look-ahead
-import json, os, sys
+import json, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-os.chdir(ROOT)
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 import pandas as pd
+from src.features import ROOT  # noqa: E402
 cs = ["C%d" % i for i in range(1, 15)]
-df = pd.read_csv("data/train_transaction.csv", usecols=["TransactionID", "isFraud", "TransactionDT", "card1", "addr1", "D1"] + cs)
+df = pd.read_csv(ROOT / "data/train_transaction.csv", usecols=["TransactionID", "isFraud", "TransactionDT", "card1", "addr1", "D1"] + cs)
 df = df.sort_values(["TransactionDT", "TransactionID"], kind="stable").reset_index(drop=True)
 df = df[df["D1"].notna()].copy()
 df["start"] = (df["TransactionDT"] // 86400 - df["D1"]).round().astype(int)
@@ -36,7 +36,7 @@ for c in cs:
               "nondecr_varying": round(float(((~u["const"]) & (~u["neg"])).mean()), 3),
               "decreases": round(float(u["neg"].mean()), 3)}
 out["c_probe_uid_size_ge5"] = res
-with open("results/uid_probe.json", "w", encoding="utf-8", newline="") as f:
+with open(ROOT / "results/uid_probe.json", "w", encoding="utf-8", newline="") as f:
     json.dump(out, f, indent=2)
 print({k: v for k, v in out.items() if k != "c_probe_uid_size_ge5"})
 print(pd.DataFrame(res).T.to_string())

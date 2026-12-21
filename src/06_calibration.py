@@ -1,10 +1,16 @@
 # calibration.py - Platt and isotonic fit on valid, evaluated on test
-import json
+import json, sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import numpy as np, pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.isotonic import IsotonicRegression
 from sklearn.metrics import average_precision_score as ap
-from features import load, SEED
+from src.features import ROOT, SEED, load  # noqa: E402
 NB = 1000
 EPS = 1e-6
 df = load(cols=["card1"])
@@ -30,7 +36,7 @@ out = {"fit_on": "valid", "eval_on": "test", "resamples": NB, "seed": SEED, "uni
        "valid_prevalence": round(float(yv.mean()), 4), "test_prevalence": round(float(yt.mean()), 4), "sets": {}}
 rows = []
 for name in ("A_base", "C_plus_CD"):
-    z = np.load("scores/" + name + ".npz")
+    z = np.load(ROOT / ("scores/" + name + ".npz"))
     sv, st = z["valid"].astype(float), z["test"].astype(float)
     platt = LogisticRegression(C=1e6, max_iter=1000).fit(logit(sv).reshape(-1, 1), yv)
     iso = IsotonicRegression(out_of_bounds="clip", y_min=0, y_max=1).fit(sv, yv)
@@ -59,6 +65,6 @@ for name in ("A_base", "C_plus_CD"):
     for k, v in o["diffs"].items():
         print("  ", k, v)
 print("valid prev", out["valid_prevalence"], "test prev", out["test_prevalence"])
-with open("results/calibration.json", "w", encoding="utf-8", newline="") as f:
+with open(ROOT / "results/calibration.json", "w", encoding="utf-8", newline="") as f:
     json.dump(out, f, indent=2)
-pd.DataFrame(rows).to_csv("results/calibration_bins.csv", index=False)
+pd.DataFrame(rows).to_csv(ROOT / "results/calibration_bins.csv", index=False)

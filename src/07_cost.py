@@ -1,8 +1,14 @@
 # cost.py - expected-cost view on test. Rule: alert if p * amount > c.
-import json
+import json, sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import numpy as np, pandas as pd
 from sklearn.linear_model import LogisticRegression
-from features import load, SEED
+from src.features import ROOT, SEED, load  # noqa: E402
 NB = 1000
 EPS = 1e-6
 CS = [1, 2, 5, 10]
@@ -19,7 +25,7 @@ def logit(p):
     return np.log(p / (1 - p))
 probs = {}
 for name in ("A_base", "C_plus_CD"):
-    z = np.load("scores/" + name + ".npz")
+    z = np.load(ROOT / ("scores/" + name + ".npz"))
     sv, st = z["valid"].astype(float), z["test"].astype(float)
     pl = LogisticRegression(C=1e6, max_iter=1000).fit(logit(sv).reshape(-1, 1), yv)
     probs[name + " platt"] = pl.predict_proba(logit(st).reshape(-1, 1))[:, 1]
@@ -80,7 +86,7 @@ for r in (0.005, 0.01, 0.02):
             }
         out["capacity_rates"][rk]["models"][m] = by_c
 
-with open("results/cost_view.json", "w", encoding="utf-8", newline="") as f:
+with open(ROOT / "results/cost_view.json", "w", encoding="utf-8", newline="") as f:
     json.dump(out, f, indent=2)
 print("test frauds", out["test_frauds"], "total fraud amt", out["no_alert_cost_total_fraud_amt"])
 for c in CS:

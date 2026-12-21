@@ -9,11 +9,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import scorer  # noqa: E402
+from app import scorer  # noqa: E402
 
 
 def test_claims_check():
-    r = subprocess.run([sys.executable, "tests/claims_check.py"], cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "analysis/claims_check.py"], cwd=ROOT, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
 
 

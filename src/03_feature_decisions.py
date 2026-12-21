@@ -1,8 +1,16 @@
 # feature_decisions.py - applies the train-to-valid PSI rule to results/feature_screen.csv (no test peek)
-import csv, json
+import csv, json, sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import pandas as pd
 
-r = pd.read_csv("results/feature_screen.csv")
+from src.features import ROOT  # noqa: E402
+
+r = pd.read_csv(ROOT / "results/feature_screen.csv")
 LIM = 0.25
 g = r["group"]
 ok = r[r["psi_tr_va"] <= LIM]
@@ -36,9 +44,9 @@ rows = [
     (", ".join(bad["col"]), "drop", "train-valid PSI > 0.25: " + "; ".join(f"{c} {p}" for c, p in zip(bad["col"], bad["psi_tr_va"])), "decided"),
     (f"V1-V339 ({len(vcols)} cols)", "exclude from primary; sensitivity run", f"provenance unknown, not reproducible at scoring; {band(g == 'V')} cols train-valid PSI 0.10-0.25", "decided"),
 ]
-with open("results/feature_decisions.csv", "w", encoding="utf-8", newline="") as f:
+with open(ROOT / "results/feature_decisions.csv", "w", encoding="utf-8", newline="") as f:
     csv.writer(f, lineterminator="\n").writerows(rows)
-with open("results/feature_keep.json", "w", encoding="utf-8", newline="") as f:
+with open(ROOT / "results/feature_keep.json", "w", encoding="utf-8", newline="") as f:
     json.dump(
         {
             "psi_limit": LIM,

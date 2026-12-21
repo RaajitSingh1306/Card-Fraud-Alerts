@@ -1,5 +1,10 @@
 """export_excel_queue.py - Export SQLite fraud rule alert queue to Excel with live formula pivot & review-cost model."""
+import sys
 from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 import numpy as np
 import openpyxl
@@ -7,10 +12,9 @@ from openpyxl.styles import Alignment, Font, PatternFill
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
-from features import causal_features, load
-import rules_case_review as rcr
+from app import rules_case_review as rcr  # noqa: E402
+from src.features import ROOT, causal_features, load  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent
 OUT_XLSX = ROOT / "results" / "fraud_alert_queue_model.xlsx"
 
 

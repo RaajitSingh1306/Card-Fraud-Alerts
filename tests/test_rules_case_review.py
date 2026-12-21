@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import rules_case_review as rcr  # noqa: E402
+from app import rules_case_review as rcr  # noqa: E402
 
 
 def _sample_df():

@@ -4,9 +4,9 @@
 import json, os, subprocess, sys, time
 import pandas as pd
 
-SCRIPTS = ["tests/audit.py", "make_split.py", "baselines.py", "feature_screen.py", "feature_decisions.py",
-           "tests/causal_test.py", "tests/causal_psi.py", "tests/uid_probe.py", "gbm.py", "tests/bootstrap.py",
-           "calibration.py", "cost.py", "tests/drift.py", "tests/claims_check.py", "make_readme.py"]
+SCRIPTS = ["analysis/audit.py", "src/01_make_split.py", "src/04_baselines.py", "src/02_feature_screen.py", "src/03_feature_decisions.py",
+           "analysis/causal_test.py", "analysis/causal_psi.py", "analysis/uid_probe.py", "src/05_gbm.py", "analysis/bootstrap.py",
+           "src/06_calibration.py", "src/07_cost.py", "analysis/drift.py", "analysis/claims_check.py", "make_readme.py"]
 TOL_PR = 5e-4
 RD = "results/"
 _cache = {}

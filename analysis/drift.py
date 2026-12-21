@@ -1,20 +1,18 @@
 # drift.py - score PSI (reference = valid) and performance by week
-import json, os, sys
+import json, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-os.chdir(ROOT)
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 import numpy as np, pandas as pd
 from sklearn.metrics import average_precision_score as ap
-from features import load, at_rates, SEED
-from feature_screen import psi
+from src.features import ROOT, SEED, at_rates, load, psi  # noqa: E402
 NB = 500
 names = ["A_base", "C_plus_CD"]
 df = load(cols=["card1"])
 dv, dt = df[df["split"] == "valid"], df[df["split"] == "test"]
-sc = {n: np.load("scores/" + n + ".npz") for n in names}
+sc = {n: np.load(ROOT / ("scores/" + n + ".npz")) for n in names}
 rng = np.random.default_rng(SEED)
 out = {"reference_for_score_psi": "valid", "resamples": NB, "seed": SEED,
        "unit": "card1 clusters within week", "week_26_partial": True, "score_psi": {}}
@@ -46,8 +44,8 @@ for split, d in (("valid", dv), ("test", dt)):
             row[n + "_precision_1pct"] = at_rates(y, s, (0.01,))["0.01"]["precision"]
         rows.append(row)
 tab = pd.DataFrame(rows)
-tab.to_csv("results/drift_by_week.csv", index=False)
-with open("results/drift.json", "w", encoding="utf-8", newline="") as f:
+tab.to_csv(ROOT / "results/drift_by_week.csv", index=False)
+with open(ROOT / "results/drift.json", "w", encoding="utf-8", newline="") as f:
     json.dump(out, f, indent=2)
 print(json.dumps(out["score_psi"], indent=1))
 print(tab.to_string(index=False))

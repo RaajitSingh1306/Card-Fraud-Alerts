@@ -1,7 +1,16 @@
 # make_split.py - locked time split (decision made from week_mix.csv, see README)
-import json
+import json, sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 import pandas as pd
-tx = pd.read_csv("data/train_transaction.csv", usecols=["TransactionID", "isFraud", "TransactionDT", "TransactionAmt", "ProductCD"])
+
+from src.features import ROOT  # noqa: E402
+
+tx = pd.read_csv(ROOT / "data/train_transaction.csv", usecols=["TransactionID", "isFraud", "TransactionDT", "TransactionAmt", "ProductCD"])
 wk = (tx["TransactionDT"] // (7 * 86400)).astype(int)
 def sp(a, b):
     m = (wk >= a) & (wk <= b)
@@ -14,7 +23,7 @@ cand = []
 for k, (a, b) in opts.items():
     s = tx[(wk >= a) & (wk <= b)]
     cand.append({"split": k, "rows": len(s), "frauds": int(s["isFraud"].sum()), "rate": round(s["isFraud"].mean(), 4)})
-pd.DataFrame(cand).to_csv("results/split_candidates.csv", index=False)
+pd.DataFrame(cand).to_csv(ROOT / "results/split_candidates.csv", index=False)
 nonw = tx["ProductCD"] != "W"
 out = {
  "primary": {"train": sp(4, 17), "valid": sp(18, 21), "test": sp(22, 26)},
@@ -26,6 +35,6 @@ out = {
  "transactionid_spearman_vs_dt": round(float(tx["TransactionID"].corr(tx["TransactionDT"], method="spearman")), 4),
  "label_assumption": "labels assumed mature at train time; host says legit = nothing reported within 120 days (Kaggle discussion 101203); weekly rate shows no trailing fall; labelling date unknown",
 }
-with open("results/split.json", "w", encoding="utf-8", newline="") as f:
+with open(ROOT / "results/split.json", "w", encoding="utf-8", newline="") as f:
     json.dump(out, f, indent=2)
 print("split written:", out["primary"]["train"]["rows"], out["primary"]["valid"]["rows"], out["primary"]["test"]["rows"])

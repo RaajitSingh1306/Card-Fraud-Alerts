@@ -4,7 +4,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-ARTIFACT_PATH = Path(__file__).resolve().parent / "models" / "fraud_pipeline.joblib"
+ARTIFACT_PATH = Path(__file__).resolve().parents[1] / "models" / "fraud_pipeline.joblib"
 _ART_CACHE = {}
 
 

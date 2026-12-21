@@ -1,10 +1,13 @@
 # features.py - shared loader, split, metrics (card fraud project)
 import json, platform
+from pathlib import Path
 import numpy as np
 import pandas as pd
+from pandas.api.types import is_numeric_dtype
 import sklearn
 from sklearn.metrics import average_precision_score
 
+ROOT = Path(__file__).resolve().parents[1]
 BASE = ["TransactionID", "isFraud", "TransactionDT", "TransactionAmt", "ProductCD"]
 KEEP_NUM = ["TransactionAmt"]
 KEEP_CAT = ["ProductCD"]
@@ -12,10 +15,11 @@ SEED = 42
 RATES = (0.005, 0.01, 0.02)
 
 
-def load(path="data/train_transaction.csv", cols=None, sens=False):
+def load(path=None, cols=None, sens=False):
+    path = ROOT / "data/train_transaction.csv" if path is None else path
     cols = sorted(set(cols or []) | set(BASE))
     df = pd.read_csv(path, usecols=cols)
-    cfg = json.load(open("results/split.json", encoding="utf-8"))
+    cfg = json.load(open(ROOT / "results/split.json", encoding="utf-8"))
     p = cfg["primary"]
     df["week"] = (df["TransactionDT"] // (7 * 86400)).astype(int)
     df["split"] = "unused"
@@ -64,3 +68,21 @@ def causal_features(df):
         out[name + "_amt_ratio"] = amt / prev_mean
         out[name + "_gap_s"] = df["TransactionDT"].groupby(k).diff()
     return out
+
+
+def bins(a, b):
+    if not is_numeric_dtype(a):
+        top = set(a.dropna().value_counts().index[:20])
+        f = lambda s: s.astype(object).where(s.notna(), "__na__").where(lambda x: x.isin(top | {"__na__"}), "other")
+        return f(a), f(b)
+    edges = np.unique(a.dropna().quantile(np.linspace(0, 1, 11)[1:-1]).values)
+    f = lambda s: pd.Series(np.where(s.isna().values, -1, np.digitize(s.values.astype(float), edges)))
+    return f(a), f(b)
+
+
+def psi(a, b):
+    ga, gb = bins(a, b)
+    pa, pb = ga.value_counts(normalize=True), gb.value_counts(normalize=True)
+    i = pa.index.union(pb.index)
+    pa, pb = pa.reindex(i).fillna(0) + 1e-4, pb.reindex(i).fillna(0) + 1e-4
+    return float(((pb - pa) * np.log(pb / pa)).sum())

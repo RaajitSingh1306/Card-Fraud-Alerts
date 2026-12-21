@@ -19,10 +19,13 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
-from features import causal_features, load
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
-ROOT = Path(__file__).resolve().parent
-SCHEMA_PATH = ROOT / "rules.sql"
+from src.features import ROOT, causal_features, load  # noqa: E402
+
+SCHEMA_PATH = Path(__file__).resolve().parent / "rules.sql"
 REVIEW_COSTS = (1, 2, 5, 10)  # Assumed per-alert review costs
 QUEUE_CAP_RATES = (0.005, 0.01, 0.02)  # 1% primary daily cap; 0.5% and 2% also reported
 PRIMARY_QUEUE_CAP = 0.01
