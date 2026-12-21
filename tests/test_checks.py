@@ -23,7 +23,7 @@ def test_run_all_offline_check():
 
 
 def test_readme_in_sync():
-    r = subprocess.run([sys.executable, "make_readme.py", "--check"], cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "analysis/make_results.py", "--check"], cwd=ROOT, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
 
 

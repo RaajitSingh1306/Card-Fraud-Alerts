@@ -6,7 +6,7 @@ import pandas as pd
 
 SCRIPTS = ["analysis/audit.py", "src/01_make_split.py", "src/04_baselines.py", "src/02_feature_screen.py", "src/03_feature_decisions.py",
            "analysis/causal_test.py", "analysis/causal_psi.py", "analysis/uid_probe.py", "src/05_gbm.py", "analysis/bootstrap.py",
-           "src/06_calibration.py", "src/07_cost.py", "analysis/drift.py", "analysis/claims_check.py", "make_readme.py"]
+           "src/06_calibration.py", "src/07_cost.py", "analysis/drift.py", "analysis/claims_check.py", "analysis/make_results.py"]
 TOL_PR = 5e-4
 RD = "results/"
 _cache = {}
@@ -124,7 +124,7 @@ add("A w24 PR-AUC", lambda: wkv("A_base_pr_auc", 24), 0.2667, TOL_PR)
 add("C w18 PR-AUC", lambda: wkv("C_plus_CD_pr_auc", 18), 0.6633, TOL_PR)
 for w, e in ((22, 0.8696), (23, 0.799), (24, 0.8317), (25, 0.8757), (26, 0.8929)):
     add("C w%d precision@1%%" % w, lambda w=w: wkv("C_plus_CD_precision_1pct", w), e, TOL_PR)
-add("README matches results JSON", lambda: subprocess.run([sys.executable, "make_readme.py", "--check"], capture_output=True).returncode, 0)
+add("RESULTS/README matches results JSON", lambda: subprocess.run([sys.executable, "analysis/make_results.py", "--check"], capture_output=True).returncode, 0)
 
 def run_check():
     n_fail = 0
