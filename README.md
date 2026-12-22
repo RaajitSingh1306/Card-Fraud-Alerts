@@ -1,29 +1,91 @@
 # Card Fraud Alerts (IEEE-CIS): Out-of-Time Ranking & Analyst Queue
 
-Ranks card transactions by fraud risk out-of-time (train weeks 4-17, valid 18-21, test 22-26) and models the daily fraud analyst workflow (`SQL rules -> deduplicated alerts -> daily queue cap -> simulated oracle review -> FP cost -> rule change`).
+**Status:** Working   ·   **Demo:** none
 
-> **Key Forensic Finding ([Section 1](#1-forensic-memo-repeat-entity-fraud-propagation)).** Entities with a prior fraud default at **66.04%** (12,220 rows) versus **0.25%** (312,456 rows) for repeat entities whose prior rows were all legitimate -- a **264x** gap. Because chargeback labels arrive up to 120 days late, `prior_fraud` is banned as an ML feature and framed as an operational post-confirmation blocklist / step-up policy (`R_ENTITY_CONFIRMED_FRAUD`).
+Ranks card-not-present transactions by fraud risk out-of-time (test weeks 22–26, n = 82,325) and models the daily fraud analyst review queue. The primary leakage-free Set A GBM reaches **PR-AUC 0.3164** (P@1% `0.644`, R@1% `0.185`) vs **0.0868** (P@1% `0.141`, R@1% `0.040`) for the `ProductCD` rate baseline and **0.1904** (P@1% `0.393`, R@1% `0.113`) for logistic regression; Set C (conditional on provider C/D columns having no look-ahead) reaches **0.5067** (P@1% `0.846`, R@1% `0.243`).
 
-## Quick Start & Repo Layout
+> **Key Forensic Finding ([Section 1](#1-forensic-memo-repeat-entity-fraud-propagation)).** Entities with a prior fraud default at **66.04%** (12,220 rows) versus **0.25%** (312,456 rows) for repeat entities whose prior rows were all legitimate — a **264x** gap. Because chargeback labels arrive up to 120 days late, `prior_fraud` is banned as an ML feature and framed as an operational post-confirmation blocklist (`R_ENTITY_CONFIRMED_FRAUD`).
 
-Verify the saved artifacts, README sync, and offline test suite without raw Kaggle CSVs:
+## Problem
 
-```bash
-pip install -r requirements.txt pytest
-python run_all.py --check
-python -m pytest -q
+Card fraud operations teams must decide which transactions to route into a **fixed-capacity daily manual review queue** (0.5%, 1%, or 2% alert rate) before chargeback labels arrive. This project supports transaction-level risk ranking, expected-loss alerting (`p × TransactionAmt > c`), and SQL rule evaluation against a deduplicated daily queue cap.
+
+## Dataset
+
+- **Source:** IEEE-CIS Fraud Detection via Kaggle (<https://www.kaggle.com/c/ieee-fraud-detection/data>), `train_transaction.csv` + `train_identity.csv` (not tracked in git).
+- **Size & time range:** 590,540 transactions, 20,663 frauds (3.50% prevalence), days 1–183 (time-sorted, 0 duplicate `TransactionID`s); identity table covers 24.4% of rows.
+- **Target:** Binary `isFraud` (chargeback-based labels propagated across linked accounts/cards/emails/addresses; legitimate confirmed after 120 days).
+- **License:** Kaggle competition data terms (verify terms on the competition page before redistribution).
+
+## Data transformations
+
+- **Screening & filtering** (`results/feature_screen.csv`, `results/feature_decisions.csv`): 431 columns screened by train-to-valid PSI (zero test-set peek). Dropped `id_13` (`PSI 0.3065`) and `id_31` (`PSI 0.3609`). Excluded `V1–V339` from primary sets due to undocumented Vesta provenance. Kept 90 columns.
+- **Time split:** Weeks 0–3 dropped from primary training (ramp-up shift). Train weeks 4–17 (307,791 rows), Valid weeks 18–21 (77,090 rows), Test weeks 22–26 (82,325 rows).
+- **Leakage checks:** Dropped `TransactionID` (Spearman 1.0 vs `TransactionDT`) and raw `TransactionDT`. Banned retrospective `prior_fraud` entity labels. Truncate-and-compare causal test at 20 cuts verified **0 mismatches** across 6 causal entity features (leaky control: 5,660,515 mismatches).
+
+## Data limitations
+
+- **Label delay & propagation:** Chargebacks arrive up to 120 days late and propagate along entity keys; recent weeks may have immature labels.
+- **Opaque vendor features:** Provenance of Vesta `C1–C14`, `D1–D15`, and `V1–V339` is undocumented, so Set C (`0.5067`) is strictly flagged as conditional on no look-ahead.
+- **Identity coverage & drift:** Identity table covers only 24.4% of transactions (14%–56% by week); cumulative prior-count features grow over time (`card_n_prior` PSI 0.142).
+- **Simulated case review:** SQL queue evaluation uses `isFraud` as a simulated oracle rather than real analyst disposition errors or customer friction costs.
+
+## Approach
+
+- **Baselines:** `ProductCD` rate, amount bins, and logistic regression on Set A.
+- **Primary served model:** `HistGradientBoostingClassifier` on **Set A** (`A_base`, 61 leakage-free base features) with **Platt calibration** fit on validation (`models/fraud_pipeline.joblib`).
+- **Why chosen:** Set A avoids both undocumented V-columns and potentially look-ahead C/D columns while cutting test log loss from 0.12554 to 0.11956 (Platt) and outperforming logistic regression by +0.1260 PR-AUC (0.3164 vs 0.1904).
+
+## System design and implementation
+
+```mermaid
+flowchart LR
+    A[IEEE-CIS CSVs] --> B[Time Split & PSI Screen<br/>01_make_split.py]
+    B --> C[Causal Features & Ablations<br/>src/features.py]
+    C --> D[HistGradientBoosting + Platt<br/>models/fraud_pipeline.joblib]
+    D --> E[Scorer & SQL Queue<br/>app/scorer.py / rules.sql]
+    E --> F[Case Review & Excel Export<br/>app/rules_case_review.py]
 ```
 
-| Path | Role |
+| Layer | Stack |
 | --- | --- |
-| `src/` | Core pipeline (`01_make_split.py` through `07_cost.py`) and shared `features.py` |
-| `analysis/` | Audit, causal look-ahead test, entity probe, bootstrap CIs, drift, `claims_check.py`, and `make_results.py` |
-| `app/` | Serving scorer (`scorer.py`), SQL rules (`rules.sql`, `rules_case_review.py`), and Excel exporter (`export_excel_queue.py`) |
-| `models/` | Persisted Set A + Platt calibrator bundle (`fraud_pipeline.joblib`) |
-| `results/` | Tracked JSON, CSV, and XLSX outputs powering the generated sections below |
-| `run_all.py` | Full pipeline runner and fast offline `--check` verifier |
+| Data & ML | Python, pandas, numpy, scikit-learn (`HistGradientBoostingClassifier`), joblib |
+| Queue & Analytics | SQLite (`app/rules.sql`), openpyxl (`export_excel_queue.py`) |
+| Verification | pytest, GitHub Actions CI (`run_all.py --check`, `analysis/fresh_clone_test.sh`) |
 
-## Headline Results (Test Weeks 22-26, n = 82,325)
+## Repository layout
+
+```text
+Card-Fraud-Alerts/
+├── run_all.py         # Full pipeline runner & offline --check verifier
+├── src/               # Numbered pipeline (01_ -> 07_) + shared features.py
+├── analysis/          # Audit, causal test, uid_probe, bootstrap, drift, claims_check, make_results.py
+├── app/               # scorer.py, rules.sql, rules_case_review.py, export_excel_queue.py
+├── models/            # Served artifact (fraud_pipeline.joblib)
+├── results/           # Tracked JSON/CSV/XLSX artifacts driving README tables
+└── tests/             # Offline pytest suite (test_checks.py, test_rules_case_review.py)
+```
+
+## How to run
+
+```bash
+# 1. Install dependencies
+pip install -r requirements.txt pytest
+
+# 2. Fast offline verification (no raw CSVs needed; matches CI)
+python run_all.py --check
+python -m pytest -q
+
+# 3. Score a sample transaction using the saved bundle
+python -c "import pandas as pd; from app.scorer import load_artifact, score_transactions; art = load_artifact(); print(score_transactions(pd.DataFrame([art['sample_raw_row']]), review_cost=2.0))"
+
+# 4. Full rebuild (requires data/train_transaction.csv + data/train_identity.csv)
+python run_all.py
+```
+
+**Expected output:** `run_all.py --check` prints `110 checks, 0 FAIL` (including `README matches results JSON`), and `pytest -q` passes 8 offline tests.
+
+## Results and findings
 
 | Model | Test PR-AUC | Precision @ 1% | Recall @ 1% | Role |
 | --- | --- | --- | --- | --- |
@@ -32,47 +94,12 @@ python -m pytest -q
 | GBM Set A (`A_base`, leakage-free) | **0.3164** | 0.644 | 0.185 | Primary served model (`models/fraud_pipeline.joblib`) |
 | GBM Set C (`B + C/D`, conditional) | 0.5067 | 0.846 | 0.243 | Conditional on provider C/D columns having no look-ahead |
 
-All full tables (forensic memo, time split, SQL rules R1-R4, daily queue caps, feature screening, bootstrap CIs, calibration, expected-cost views, weekly drift, and claim table) are generated from `results/` in Sections 1-12 below.
+**What didn't work / key caveats:**
+- **Causal entity features (Set B vs Set A):** adding 6 strictly causal entity features gave no test PR-AUC gain (`0.3168` vs `0.3164`, 95% CI `[-0.022, 0.019]` includes 0) and hurt validation by `-0.0260`.
+- **Isotonic calibration:** slightly degraded test PR-AUC on both Set A (`0.3164 → 0.3023`) and Set C (`0.5067 → 0.4925`); Platt scaling preserved ranking.
+- **Raw `card1` identifier:** helped on adjacent validation weeks but did not survive out-of-time (`-0.0281` valid drop vs `+0.0050` test delta when dropped).
 
-## Scoring (`app/scorer.py`)
-
-```python
-import pandas as pd
-from app.scorer import load_artifact, score_transactions
-
-art = load_artifact()
-df = pd.DataFrame([art["sample_raw_row"]])
-out = score_transactions(df, review_cost=2.0)  # returns p_raw, p_fraud, expected_loss, alert
-```
-
-## Project Structure
-
-```text
-Card-Fraud-Alerts/
-├── README.md          # Overview + forensic memo & all generated tables (analysis/make_results.py)
-├── run_all.py         # Full pipeline runner & offline --check verifier
-├── src/               # Numbered pipeline (01_ -> 07_) + shared features.py
-├── analysis/          # Audit, causal test, uid_probe, bootstrap, drift, claims_check, make_results.py
-├── app/               # scorer.py, rules.sql, rules_case_review.py, export_excel_queue.py
-├── tests/             # Offline pytest suite (test_checks.py, test_rules_case_review.py)
-├── results/           # Final tracked JSON/CSV/XLSX artifacts
-└── models/            # Served artifact (fraud_pipeline.joblib)
-```
-
-## Reproduce & Verify
-
-```bash
-pip install -r requirements.txt pytest
-
-# Fast offline check (CI & analysis/fresh_clone_test.sh)
-python run_all.py --check
-python -m pytest -q
-
-# Full rebuild (requires data/train_transaction.csv + data/train_identity.csv)
-python run_all.py
-```
-
----
+_Full forensic memo and generated tables below come directly from `results/` via `analysis/make_results.py`._
 
 <!-- RESULTS:START -->
 _Every number in Sections 1-12 below is generated from saved files in `results/` by `analysis/make_results.py` and verified offline via `python run_all.py --check`. Do not edit by hand._
@@ -289,7 +316,19 @@ Rule: alert if p*TransactionAmt > c; an alert on a fraud saves its full amount. 
 `analysis/claims_check.py` checks 46 method claims against the code text (0 failed). Environment of the saved run: Python 3.15.2, pandas 3.1.1, numpy 2.5.5, scikit-learn 1.9.1.
 <!-- RESULTS:END -->
 
----
+## Project limitations
+
+- **No REST API or live stream:** Scoring is exposed as a Python function (`app/scorer.py`) and batch SQLite queue rather than a deployed streaming service.
+- **Unverified vendor features:** Without documentation for Vesta `C/D/V` columns, real-world lift from Set C/D remains conditional.
+- **Simplified economics:** Cost tables use assumed review costs `c` in `{1, 2, 5, 10}` and full `TransactionAmt` loss with no customer-friction or recovery model.
+
+## Possible upgrades
+
+1. **FastAPI scoring endpoint:** Wrap `app/scorer.py` in a low-latency HTTP service with request schema validation and rule-engine integration.
+2. **Delayed-label / PU learning:** Model the 120-day chargeback confirmation lag explicitly using maturity weighting or survival analysis.
+3. **Graph / entity-resolution layer:** Replace the heuristic `card1` + address/email key with deterministic + probabilistic entity linking to measure true `R_ENTITY_CONFIRMED_FRAUD` burst capture.
+4. **Online feature store for velocity:** Compute rolling windowed counts (`card1` bursts, amount z-scores) instead of unbounded cumulative priors to reduce drift.
+5. **Analyst-in-the-loop feedback:** Replace the simulated oracle in `app/rules_case_review.py` with realistic review accuracy and turnaround-time distributions.
 
 ## License
 
