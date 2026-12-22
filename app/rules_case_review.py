@@ -71,16 +71,16 @@ def choose_r2_threshold(valid_df: pd.DataFrame) -> dict:
     for min_amt in (50.0, 100.0, 150.0):
         for min_prior in (2, 3, 5):
             for max_gap in (60.0, 120.0, 300.0):
-                m = (
+                mask = (
                     (valid_df["TransactionAmt"] >= min_amt)
                     & (valid_df["card_n_prior"] >= min_prior)
                     & valid_df["card_gap_s"].notna()
                     & (valid_df["card_gap_s"] <= max_gap)
                 )
-                cnt = int(m.sum())
+                cnt = int(mask.sum())
                 if cnt < max(20, int(0.003 * n)):
                     continue
-                prec = float(valid_df.loc[m, "isFraud"].mean())
+                prec = float(valid_df.loc[mask, "isFraud"].mean())
                 if prec > best_prec:
                     best_prec = prec
                     best = {"min_amt": min_amt, "min_prior_cnt": min_prior, "max_gap_s": max_gap}
@@ -99,11 +99,11 @@ def choose_r3_threshold(valid_df: pd.DataFrame, target_min_rate: float = 0.005) 
         & (valid_df["P_emaildomain"] != valid_df["R_emaildomain"])
     )
     for min_amt in (100.0, 150.0, 200.0, 300.0, 500.0):
-        m = mismatch & (valid_df["TransactionAmt"] >= min_amt)
-        cnt = int(m.sum())
+        mask = mismatch & (valid_df["TransactionAmt"] >= min_amt)
+        cnt = int(mask.sum())
         if cnt < max(20, int(target_min_rate * n)):
             continue
-        prec = float(valid_df.loc[m, "isFraud"].mean())
+        prec = float(valid_df.loc[mask, "isFraud"].mean())
         if prec > best_prec:
             best_prec = prec
             best_amt = min_amt
@@ -192,13 +192,13 @@ def load_transactions(conn: sqlite3.Connection, df: pd.DataFrame) -> int:
     work = df.copy()
     if "day" not in work.columns:
         work["day"] = (work["TransactionDT"] // 86400).astype(int)
-    for c in cols:
-        if c not in work.columns:
-            work[c] = None
-    for c in ("card_n_prior", "ca_n_prior"):
-        work[c] = work[c].fillna(0).astype(int)
-    for c in ("card_amt_ratio", "ca_amt_ratio"):
-        work[c] = work[c].fillna(1.0).astype(float)
+    for col in cols:
+        if col not in work.columns:
+            work[col] = None
+    for col in ("card_n_prior", "ca_n_prior"):
+        work[col] = work[col].fillna(0).astype(int)
+    for col in ("card_amt_ratio", "ca_amt_ratio"):
+        work[col] = work[col].fillna(1.0).astype(float)
     rows = work[cols].where(pd.notnull(work[cols]), None).values.tolist()
     conn.executemany(
         f"INSERT OR REPLACE INTO transactions ({', '.join(cols)}) VALUES ({', '.join(['?'] * len(cols))})",
@@ -214,20 +214,20 @@ def run_sql_rules(conn: sqlite3.Connection, include_r1: bool = True) -> int:
         "SELECT * FROM rule_versions WHERE active = 1 ORDER BY rule_id, version"
     ).fetchall()
     inserted = 0
-    for r in active_rules:
-        rid, ver = r["rule_id"], r["version"]
-        if rid == "R1":
+    for rule in active_rules:
+        rule_id, version = rule["rule_id"], rule["version"]
+        if rule_id == "R1":
             if not include_r1:
                 continue
             sql = r1_sql_query()
             assert "isfraud" not in sql.lower(), "Rule SQL must not reference isFraud"
             cur = conn.execute(sql)
-        elif rid == "R2_RAPID_CARD_BURST":
-            cur = conn.execute(RULE_SQL[rid], (rid, ver, r["min_amt"], r["min_prior_cnt"], r["max_gap_s"]))
-        elif rid == "R3_EMAIL_MISMATCH_HIGH_AMT":
-            cur = conn.execute(RULE_SQL[rid], (rid, ver, r["min_amt"]))
-        elif rid == "R4_MODEL_EXPECTED_LOSS":
-            cur = conn.execute(RULE_SQL[rid], (rid, ver, r["min_expected_loss"]))
+        elif rule_id == "R2_RAPID_CARD_BURST":
+            cur = conn.execute(RULE_SQL[rule_id], (rule_id, version, rule["min_amt"], rule["min_prior_cnt"], rule["max_gap_s"]))
+        elif rule_id == "R3_EMAIL_MISMATCH_HIGH_AMT":
+            cur = conn.execute(RULE_SQL[rule_id], (rule_id, version, rule["min_amt"]))
+        elif rule_id == "R4_MODEL_EXPECTED_LOSS":
+            cur = conn.execute(RULE_SQL[rule_id], (rule_id, version, rule["min_expected_loss"]))
         else:
             continue
         inserted += cur.rowcount
@@ -377,53 +377,55 @@ def evaluate_split_rules(
 
 def run_real_eval() -> dict:
     """Load IEEE-CIS + Set A Platt scores, tune R2-R4 on valid (w18-21) only, evaluate on test (w22-26)."""
-    tx = pd.read_csv(
+    transactions = pd.read_csv(
         ROOT / "data/train_transaction.csv",
         usecols=["TransactionID", "TransactionDT", "TransactionAmt", "ProductCD", "card1", "addr1", "P_emaildomain", "R_emaildomain", "isFraud"],
     )
-    sp = load()[["TransactionID", "split"]]
-    df = tx.merge(sp, on="TransactionID", how="inner")
+    splits = load()[["TransactionID", "split"]]
+    df = transactions.merge(splits, on="TransactionID", how="inner")
     assert df["TransactionDT"].is_monotonic_increasing
-    cf = causal_features(df[["TransactionDT", "TransactionAmt", "card1", "addr1"]])
-    df = pd.concat([df, cf], axis=1)
+    causal_features_df = causal_features(df[["TransactionDT", "TransactionAmt", "card1", "addr1"]])
+    df = pd.concat([df, causal_features_df], axis=1)
     df["day"] = (df["TransactionDT"] // 86400).astype(int)
 
     # Fit Platt calibrator on valid Set A scores only (no test peek)
-    z = np.load(ROOT / "scores/A_base.npz")
+    npz = np.load(ROOT / "scores/A_base.npz")
     eps = 1e-6
-    sv = np.clip(z["valid"].astype(float), eps, 1.0 - eps)
-    st = np.clip(z["test"].astype(float), eps, 1.0 - eps)
-    yv = df.loc[df["split"] == "valid", "isFraud"].to_numpy()
-    platt = LogisticRegression(C=1e6, max_iter=1000).fit(np.log(sv / (1.0 - sv)).reshape(-1, 1), yv)
+    valid_scores_clipped = np.clip(npz["valid"].astype(float), eps, 1.0 - eps)
+    test_scores_clipped = np.clip(npz["test"].astype(float), eps, 1.0 - eps)
+    valid_logits = np.log(valid_scores_clipped / (1.0 - valid_scores_clipped)).reshape(-1, 1)
+    test_logits = np.log(test_scores_clipped / (1.0 - test_scores_clipped)).reshape(-1, 1)
+    y_valid = df.loc[df["split"] == "valid", "isFraud"].to_numpy()
+    platt = LogisticRegression(C=1e6, max_iter=1000).fit(valid_logits, y_valid)
     df["p_fraud"] = np.nan
-    df.loc[df["split"] == "valid", "p_fraud"] = platt.predict_proba(np.log(sv / (1.0 - sv)).reshape(-1, 1))[:, 1]
-    df.loc[df["split"] == "test", "p_fraud"] = platt.predict_proba(np.log(st / (1.0 - st)).reshape(-1, 1))[:, 1]
+    df.loc[df["split"] == "valid", "p_fraud"] = platt.predict_proba(valid_logits)[:, 1]
+    df.loc[df["split"] == "test", "p_fraud"] = platt.predict_proba(test_logits)[:, 1]
 
     valid_df = df[df["split"] == "valid"].copy()
-    r1_p = choose_r1_threshold(df[df["split"].isin(["train", "valid"])])
-    r2_p = choose_r2_threshold(valid_df)
-    r3_p = choose_r3_threshold(valid_df)
-    r4_p = choose_r4_threshold(valid_df, target_rate=PRIMARY_QUEUE_CAP)
+    r1_params = choose_r1_threshold(df[df["split"].isin(["train", "valid"])])
+    r2_params = choose_r2_threshold(valid_df)
+    r3_params = choose_r3_threshold(valid_df)
+    r4_params = choose_r4_threshold(valid_df, target_rate=PRIMARY_QUEUE_CAP)
 
     vt_df = df[df["split"].isin(["valid", "test"])].copy()
     conn = init_db()
     load_transactions(conn, vt_df)
 
     # Rule change comparison: R3 v1 (initial $100) vs R3 v2 (valid-tuned min_amt)
-    register_rule(conn, "R1", 1, "Non-W amount >= $200 (frozen on w4-21)", tuned_on="valid_w4_21", **r1_p)
-    register_rule(conn, "R2_RAPID_CARD_BURST", 1, "Rapid card1 burst (valid-tuned)", **r2_p)
+    register_rule(conn, "R1", 1, "Non-W amount >= $200 (frozen on w4-21)", tuned_on="valid_w4_21", **r1_params)
+    register_rule(conn, "R2_RAPID_CARD_BURST", 1, "Rapid card1 burst (valid-tuned)", **r2_params)
     register_rule(conn, "R3_EMAIL_MISMATCH_HIGH_AMT", 1, "Email mismatch >= $100 (initial)", min_amt=100.0)
-    register_rule(conn, "R4_MODEL_EXPECTED_LOSS", 1, "Set A expected loss >= valid 1% cutoff", **r4_p)
+    register_rule(conn, "R4_MODEL_EXPECTED_LOSS", 1, "Set A expected loss >= valid 1% cutoff", **r4_params)
     run_sql_rules(conn)
     simulate_oracle_case_review(conn)
     before_r3 = evaluate_split_rules(conn, split="test")["per_rule"].get("R3_EMAIL_MISMATCH_HIGH_AMT", {})
 
     # Apply valid-tuned R3 v2
-    register_rule(conn, "R3_EMAIL_MISMATCH_HIGH_AMT", 2, f"Email mismatch >= ${r3_p['min_amt']:.0f} (valid-tuned)", **r3_p)
+    register_rule(conn, "R3_EMAIL_MISMATCH_HIGH_AMT", 2, f"Email mismatch >= ${r3_params['min_amt']:.0f} (valid-tuned)", **r3_params)
     run_sql_rules(conn)
     simulate_oracle_case_review(conn)
     res = evaluate_split_rules(conn, split="test")
-    res["tuned_params"] = {"R1": r1_p, "R2": r2_p, "R3_v1": {"min_amt": 100.0}, "R3_v2": r3_p, "R4": r4_p}
+    res["tuned_params"] = {"R1": r1_params, "R2": r2_params, "R3_v1": {"min_amt": 100.0}, "R3_v2": r3_params, "R4": r4_params}
     res["r3_rule_change_test"] = {"before_v1": before_r3, "after_v2": res["per_rule"].get("R3_EMAIL_MISMATCH_HIGH_AMT", {})}
     res["r1_status"] = "active (non-W, min_amt=200.0, frozen on w4-21)"
     conn.close()
@@ -437,8 +439,8 @@ if __name__ == "__main__":
     if "--eval" in sys.argv:
         out = run_real_eval()
         print("Test rows:", out["rows"], "frauds:", out["total_frauds"])
-        for rid, m in out["per_rule"].items():
-            print(f"  {rid} v{m['version']}: alerts={m['alerts']} prec={m['precision']} rec={m['recall']} uniq={m['unique_frauds_caught']} amt={m['fraud_amt_caught']}")
-        print("Daily queue caps:", {k: (v["alerts"], v["precision"], v["recall"]) for k, v in out["daily_capped_queue"].items()})
+        for rule_id, metrics in out["per_rule"].items():
+            print(f"  {rule_id} v{metrics['version']}: alerts={metrics['alerts']} prec={metrics['precision']} rec={metrics['recall']} uniq={metrics['unique_frauds_caught']} amt={metrics['fraud_amt_caught']}")
+        print("Daily queue caps:", {cap: (val["alerts"], val["precision"], val["recall"]) for cap, val in out["daily_capped_queue"].items()})
     else:
         print("Run with --eval to evaluate R2-R4 on IEEE-CIS valid/test weeks and write results/rules_eval.json.")

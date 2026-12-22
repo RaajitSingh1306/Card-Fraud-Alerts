@@ -1,6 +1,15 @@
-# gbm.py - gradient-boosting ablation A/B/C/D, fit on train, iteration chosen on valid
-# Also runs the weeks 0-17 sensitivity training split (sens=True) and persists models/fraud_pipeline.joblib.
-import json, os, re, sys, time
+"""Train the gradient-boosting ablation (A/B/C/D), sensitivity w0-17 run, and production bundle.
+
+Inputs:
+    data/train_transaction.csv, data/train_identity.csv, results/split.json, and results/feature_keep.json.
+Outputs:
+    scores/*.npz, results/gbm_ablation.json, and models/fraud_pipeline.joblib (Set A + Platt calibrator).
+"""
+import json
+import os
+import re
+import sys
+import time
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -8,142 +17,183 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 import joblib
-import numpy as np, pandas as pd
+import numpy as np
+import pandas as pd
 from pandas.api.types import is_numeric_dtype
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
+
 from src.features import ROOT, SEED, at_rates, causal_features, env, load, pr_auc  # noqa: E402
 
 os.makedirs(ROOT / "scores", exist_ok=True)
 os.makedirs(ROOT / "models", exist_ok=True)
 
 keep = json.load(open(ROOT / "results/feature_keep.json", encoding="utf-8"))
-tx = pd.read_csv(ROOT / "data/train_transaction.csv")
-idn = pd.read_csv(ROOT / "data/train_identity.csv")
-sp_prim = load()[["TransactionID", "split"]]
-sp_sens = load(sens=True)[["TransactionID", "split"]].rename(columns={"split": "split_sens"})
-df = tx.merge(idn, on="TransactionID", how="left").merge(sp_prim, on="TransactionID", how="left").merge(sp_sens, on="TransactionID", how="left")
-del tx, idn
+transactions = pd.read_csv(ROOT / "data/train_transaction.csv")
+identity = pd.read_csv(ROOT / "data/train_identity.csv")
+split_primary = load()[["TransactionID", "split"]]
+split_sensitivity = load(sens=True)[["TransactionID", "split"]].rename(columns={"split": "split_sens"})
+df = (
+    transactions.merge(identity, on="TransactionID", how="left")
+    .merge(split_primary, on="TransactionID", how="left")
+    .merge(split_sensitivity, on="TransactionID", how="left")
+)
+del transactions, identity
 assert df["TransactionDT"].is_monotonic_increasing and df["TransactionID"].is_monotonic_increasing
-cf = causal_features(df[["TransactionDT", "TransactionAmt", "card1", "addr1"]])
-df = pd.concat([df, cf], axis=1)
-cfc = cf.columns.tolist()
-isCD = lambda c: re.fullmatch(r"[CD]\d+", c) is not None
-base = [c for c in keep["keep"] if not isCD(c)]
-cd = [c for c in keep["keep"] if isCD(c)]
-sets = {"A_base": base, "B_causal": base + cfc, "C_plus_CD": base + cfc + cd, "D_plus_V": base + cfc + cd + keep["sensitivity_v"]}
+causal_features_df = causal_features(df[["TransactionDT", "TransactionAmt", "card1", "addr1"]])
+df = pd.concat([df, causal_features_df], axis=1)
+causal_cols = causal_features_df.columns.tolist()
 
-tr = (df["split"] == "train").values
-va = (df["split"] == "valid").values
-te = (df["split"] == "test").values
-tr_sens = (df["split_sens"] == "train").values
+
+def is_c_or_d_column(col):
+    return re.fullmatch(r"[CD]\d+", col) is not None
+
+
+base_cols = [col for col in keep["keep"] if not is_c_or_d_column(col)]
+cd_cols = [col for col in keep["keep"] if is_c_or_d_column(col)]
+feature_sets = {
+    "A_base": base_cols,
+    "B_causal": base_cols + causal_cols,
+    "C_plus_CD": base_cols + causal_cols + cd_cols,
+    "D_plus_V": base_cols + causal_cols + cd_cols + keep["sensitivity_v"],
+}
+
+is_train = (df["split"] == "train").values
+is_valid = (df["split"] == "valid").values
+is_test = (df["split"] == "test").values
+is_train_sens = (df["split_sens"] == "train").values
 y = df["isFraud"].values
 
-P = dict(max_iter=1500, learning_rate=0.1, max_leaf_nodes=31, min_samples_leaf=100, l2_regularization=1.0)
+GBM_PARAMS = dict(max_iter=1500, learning_rate=0.1, max_leaf_nodes=31, min_samples_leaf=100, l2_regularization=1.0)
 
 
-def prep(cols, train_mask):
+def encode_features(cols, train_mask):
     X = df[cols].copy()
-    cat = []
+    cat_flags = []
     vocabs = {}
-    for c in cols:
-        if is_numeric_dtype(X[c]):
-            cat.append(False)
+    for col in cols:
+        if is_numeric_dtype(X[col]):
+            cat_flags.append(False)
             continue
-        top = X.loc[train_mask, c].value_counts().index[:50]
+        top = X.loc[train_mask, col].value_counts().index[:50]
         categories = sorted(set(top) | {"other"})
-        vocabs[c] = {"top": list(top), "categories": categories}
-        s = X[c].where(X[c].isin(top) | X[c].isna(), "other")
-        codes = pd.Categorical(s, categories=categories).codes.astype("float32")
+        vocabs[col] = {"top": list(top), "categories": categories}
+        filled = X[col].where(X[col].isin(top) | X[col].isna(), "other")
+        codes = pd.Categorical(filled, categories=categories).codes.astype("float32")
         codes[codes < 0] = np.nan
-        X[c] = codes
-        cat.append(True)
-    return X.astype("float32"), np.array(cat), vocabs
+        X[col] = codes
+        cat_flags.append(True)
+    return X.astype("float32"), np.array(cat_flags), vocabs
 
 
 def fit_and_eval(cols, train_mask):
-    t0 = time.time()
-    X, cat, vocabs = prep(cols, train_mask)
-    clf = HistGradientBoostingClassifier(categorical_features=cat if cat.any() else None, early_stopping=False, random_state=SEED, **P)
-    clf.fit(X[train_mask], y[train_mask])
-    best_it, best_pr, pv = 0, -1.0, None
-    for i, p in enumerate(clf.staged_predict_proba(X[va]), 1):
+    start_time = time.time()
+    X, cat_flags, vocabs = encode_features(cols, train_mask)
+    model = HistGradientBoostingClassifier(
+        categorical_features=cat_flags if cat_flags.any() else None,
+        early_stopping=False,
+        random_state=SEED,
+        **GBM_PARAMS,
+    )
+    model.fit(X[train_mask], y[train_mask])
+    best_iter, best_pr_auc, valid_scores = 0, -1.0, None
+    for i, proba in enumerate(model.staged_predict_proba(X[is_valid]), 1):
         if i % 25 == 0:
-            s = pr_auc(y[va], p[:, 1])
-            if s > best_pr:
-                best_it, best_pr, pv = i, s, p[:, 1].copy()
-    pt = None
-    for i, p in enumerate(clf.staged_predict_proba(X[te]), 1):
-        if i == best_it:
-            pt = p[:, 1].copy()
+            score = pr_auc(y[is_valid], proba[:, 1])
+            if score > best_pr_auc:
+                best_iter, best_pr_auc, valid_scores = i, score, proba[:, 1].copy()
+    test_scores = None
+    for i, proba in enumerate(model.staged_predict_proba(X[is_test]), 1):
+        if i == best_iter:
+            test_scores = proba[:, 1].copy()
             break
     info = {
         "n_features": len(cols),
-        "best_iter": best_it,
-        "valid": {"pr_auc": round(best_pr, 4), "at": at_rates(y[va], pv)},
-        "test": {"pr_auc": round(pr_auc(y[te], pt), 4), "at": at_rates(y[te], pt)},
-        "seconds": round(time.time() - t0),
+        "best_iter": best_iter,
+        "valid": {"pr_auc": round(best_pr_auc, 4), "at": at_rates(y[is_valid], valid_scores)},
+        "test": {
+            "pr_auc": round(pr_auc(y[is_test], test_scores), 4),
+            "at": at_rates(y[is_test], test_scores),
+        },
+        "seconds": round(time.time() - start_time),
     }
-    return clf, X, cat, vocabs, pv, pt, info
+    return model, X, cat_flags, vocabs, valid_scores, test_scores, info
 
 
 resume = "--resume" in sys.argv
-prev = json.load(open(ROOT / "results/gbm_ablation.json", encoding="utf-8")) if (resume and (ROOT / "results/gbm_ablation.json").exists()) else {}
-res = {"env": env(), "model": "HistGradientBoostingClassifier", "params": P, "split": "primary", "sets": {}, "sensitivity_w0_17": {}}
+previous_results = (
+    json.load(open(ROOT / "results/gbm_ablation.json", encoding="utf-8"))
+    if (resume and (ROOT / "results/gbm_ablation.json").exists())
+    else {}
+)
+results = {
+    "env": env(),
+    "model": "HistGradientBoostingClassifier",
+    "params": GBM_PARAMS,
+    "split": "primary",
+    "sets": {},
+    "sensitivity_w0_17": {},
+}
 
-for name, cols in sets.items():
+for name, cols in feature_sets.items():
     if (
         resume
-        and prev.get("params") == P
-        and name in prev.get("sets", {})
+        and previous_results.get("params") == GBM_PARAMS
+        and name in previous_results.get("sets", {})
         and (ROOT / ("scores/" + name + ".npz")).exists()
         and name not in ("A_base", "C_plus_CD")
     ):
-        res["sets"][name] = prev["sets"][name]
-        print("reused", name, res["sets"][name]["best_iter"])
+        results["sets"][name] = previous_results["sets"][name]
+        print("reused", name, results["sets"][name]["best_iter"])
         continue
-    clf, X, cat, vocabs, pv, pt, info = fit_and_eval(cols, tr)
-    np.savez_compressed(ROOT / ("scores/" + name + ".npz"), valid=pv.astype("float32"), test=pt.astype("float32"))
-    res["sets"][name] = info
+    model, X, cat_flags, vocabs, valid_scores, test_scores, info = fit_and_eval(cols, is_train)
+    np.savez_compressed(
+        ROOT / ("scores/" + name + ".npz"),
+        valid=valid_scores.astype("float32"),
+        test=test_scores.astype("float32"),
+    )
+    results["sets"][name] = info
 
     if name == "A_base":
-        # Truncate predictor list to best_it so predict_proba matches staged_predict_proba at best_it
+        # Truncate predictor list to best_iter so predict_proba matches staged_predict_proba
         # (n_iter_ is a read-only property returning len(self._predictors))
-        clf._predictors = clf._predictors[: info["best_iter"]]
-        pt_check = clf.predict_proba(X[te])[:, 1]
-        assert np.max(np.abs(pt_check - pt)) < 1e-6, "Truncated model mismatch vs staged_predict_proba"
+        model._predictors = model._predictors[: info["best_iter"]]
+        test_scores_check = model.predict_proba(X[is_test])[:, 1]
+        assert np.max(np.abs(test_scores_check - test_scores)) < 1e-6, (
+            "Truncated model mismatch vs staged_predict_proba"
+        )
         eps = 1e-6
-        sv_clip = np.clip(pv.astype(float), eps, 1.0 - eps)
-        logit_sv = np.log(sv_clip / (1.0 - sv_clip)).reshape(-1, 1)
-        platt = LogisticRegression(C=1e6, max_iter=1000).fit(logit_sv, y[va])
-        sample_te = X[te].iloc[:5].copy()
+        valid_scores_clipped = np.clip(valid_scores.astype(float), eps, 1.0 - eps)
+        valid_logits = np.log(valid_scores_clipped / (1.0 - valid_scores_clipped)).reshape(-1, 1)
+        platt = LogisticRegression(C=1e6, max_iter=1000).fit(valid_logits, y[is_valid])
+        sample_test_X = X[is_test].iloc[:5].copy()
         sample_raw_row = {
-            c: (None if pd.isna(v) else (v.item() if hasattr(v, "item") else v))
-            for c, v in df.loc[te, cols].iloc[0].items()
+            col: (None if pd.isna(val) else (val.item() if hasattr(val, "item") else val))
+            for col, val in df.loc[is_test, cols].iloc[0].items()
         }
-        sample_probs = platt.predict_proba(
-            np.log(np.clip(pt[:5].astype(float), eps, 1 - eps) / (1 - np.clip(pt[:5].astype(float), eps, 1 - eps))).reshape(-1, 1)
-        )[:, 1]
+        test_scores_clipped = np.clip(test_scores[:5].astype(float), eps, 1.0 - eps)
+        test_logits = np.log(test_scores_clipped / (1.0 - test_scores_clipped)).reshape(-1, 1)
+        sample_probs = platt.predict_proba(test_logits)[:, 1]
         artifact = {
             "model_set": name,
-            "model": clf,
+            "model": model,
             "platt": platt,
             "features": cols,
-            "cat_mask": cat.tolist(),
+            "cat_mask": cat_flags.tolist(),
             "vocabs": vocabs,
             "best_iter": info["best_iter"],
             "valid_pr_auc": info["valid"]["pr_auc"],
             "test_pr_auc": info["test"]["pr_auc"],
-            "sample_X": sample_te.to_dict(orient="list"),
+            "sample_X": sample_test_X.to_dict(orient="list"),
             "sample_raw_row": sample_raw_row,
-            "sample_calibrated_probs": [round(float(v), 6) for v in sample_probs],
+            "sample_calibrated_probs": [round(float(val), 6) for val in sample_probs],
             "env": env(),
         }
         out_path = "models/fraud_pipeline.joblib"
         joblib.dump(artifact, ROOT / out_path, compress=3)
 
-    with open(ROOT / "results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
-        json.dump(res, f, indent=2)
+    with open(ROOT / "results/gbm_ablation.json", "w", encoding="utf-8", newline="") as fh:
+        json.dump(results, fh, indent=2)
     print(
         name,
         info["n_features"],
@@ -162,31 +212,45 @@ for name, cols in sets.items():
 
 # Sensitivity run: train on weeks 0-17 (sens=True) for primary sets A_base, B_causal, C_plus_CD
 for name in ("A_base", "B_causal", "C_plus_CD"):
-    if resume and prev.get("params") == P and name in prev.get("sensitivity_w0_17", {}) and (ROOT / ("scores/sens_" + name + ".npz")).exists():
-        res["sensitivity_w0_17"][name] = prev["sensitivity_w0_17"][name]
-        print("reused [sens w0-17]", name, res["sensitivity_w0_17"][name]["best_iter"])
+    if (
+        resume
+        and previous_results.get("params") == GBM_PARAMS
+        and name in previous_results.get("sensitivity_w0_17", {})
+        and (ROOT / ("scores/sens_" + name + ".npz")).exists()
+    ):
+        results["sensitivity_w0_17"][name] = previous_results["sensitivity_w0_17"][name]
+        print("reused [sens w0-17]", name, results["sensitivity_w0_17"][name]["best_iter"])
         continue
-    cols = sets[name]
-    _, _, _, _, pv_s, pt_s, info_s = fit_and_eval(cols, tr_sens)
-    np.savez_compressed(ROOT / ("scores/sens_" + name + ".npz"), valid=pv_s.astype("float32"), test=pt_s.astype("float32"))
-    res["sensitivity_w0_17"][name] = info_s
-    with open(ROOT / "results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
-        json.dump(res, f, indent=2)
+    cols = feature_sets[name]
+    _, _, _, _, valid_scores_sens, test_scores_sens, info_sens = fit_and_eval(cols, is_train_sens)
+    np.savez_compressed(
+        ROOT / ("scores/sens_" + name + ".npz"),
+        valid=valid_scores_sens.astype("float32"),
+        test=test_scores_sens.astype("float32"),
+    )
+    results["sensitivity_w0_17"][name] = info_sens
+    with open(ROOT / "results/gbm_ablation.json", "w", encoding="utf-8", newline="") as fh:
+        json.dump(results, fh, indent=2)
     print(
         "[sens w0-17]",
         name,
         "iter",
-        info_s["best_iter"],
+        info_sens["best_iter"],
         "PR valid",
-        info_s["valid"]["pr_auc"],
+        info_sens["valid"]["pr_auc"],
         "test",
-        info_s["test"]["pr_auc"],
-        info_s["seconds"],
+        info_sens["test"]["pr_auc"],
+        info_sens["seconds"],
         "s",
         flush=True,
     )
 
-b = json.load(open(ROOT / "results/baselines.json", encoding="utf-8"))
-with open(ROOT / "results/gbm_ablation.json", "w", encoding="utf-8", newline="") as f:
-    json.dump(res, f, indent=2)
-print("baseline ProductCD PR-AUC valid", b["valid"]["productcd"]["pr_auc"], "test", b["test"]["productcd"]["pr_auc"])
+baselines = json.load(open(ROOT / "results/baselines.json", encoding="utf-8"))
+with open(ROOT / "results/gbm_ablation.json", "w", encoding="utf-8", newline="") as fh:
+    json.dump(results, fh, indent=2)
+print(
+    "baseline ProductCD PR-AUC valid",
+    baselines["valid"]["productcd"]["pr_auc"],
+    "test",
+    baselines["test"]["productcd"]["pr_auc"],
+)

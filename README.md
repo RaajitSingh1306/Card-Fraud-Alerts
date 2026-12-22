@@ -4,6 +4,25 @@ Ranks card transactions by fraud risk out-of-time (train weeks 4-17, valid 18-21
 
 > **Key Forensic Finding ([Section 1](#1-forensic-memo-repeat-entity-fraud-propagation)).** Entities with a prior fraud default at **66.04%** (12,220 rows) versus **0.25%** (312,456 rows) for repeat entities whose prior rows were all legitimate -- a **264x** gap. Because chargeback labels arrive up to 120 days late, `prior_fraud` is banned as an ML feature and framed as an operational post-confirmation blocklist / step-up policy (`R_ENTITY_CONFIRMED_FRAUD`).
 
+## Quick Start & Repo Layout
+
+Verify the saved artifacts, README sync, and offline test suite without raw Kaggle CSVs:
+
+```bash
+pip install -r requirements.txt pytest
+python run_all.py --check
+python -m pytest -q
+```
+
+| Path | Role |
+| --- | --- |
+| `src/` | Core pipeline (`01_make_split.py` through `07_cost.py`) and shared `features.py` |
+| `analysis/` | Audit, causal look-ahead test, entity probe, bootstrap CIs, drift, `claims_check.py`, and `make_results.py` |
+| `app/` | Serving scorer (`scorer.py`), SQL rules (`rules.sql`, `rules_case_review.py`), and Excel exporter (`export_excel_queue.py`) |
+| `models/` | Persisted Set A + Platt calibrator bundle (`fraud_pipeline.joblib`) |
+| `results/` | Tracked JSON, CSV, and XLSX outputs powering the generated sections below |
+| `run_all.py` | Full pipeline runner and fast offline `--check` verifier |
+
 ## Headline Results (Test Weeks 22-26, n = 82,325)
 
 | Model | Test PR-AUC | Precision @ 1% | Recall @ 1% | Role |
