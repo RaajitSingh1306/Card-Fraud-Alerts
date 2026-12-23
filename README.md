@@ -1,6 +1,6 @@
 # Card Fraud Alerts (IEEE-CIS): Out-of-Time Ranking & Analyst Queue
 
-**Status:** Working   ·   **Demo:** none
+**Status:** Working   ·   **Demo:** none   ·   **Repo:** [GitHub](https://github.com/RaajitSingh1306/Card-Fraud-Alerts)
 
 Ranks card-not-present transactions by fraud risk out-of-time (test weeks 22–26, n = 82,325) and models the daily fraud analyst review queue. The primary leakage-free Set A GBM reaches **PR-AUC 0.3164** (P@1% `0.644`, R@1% `0.185`) vs **0.0868** (P@1% `0.141`, R@1% `0.040`) for the `ProductCD` rate baseline and **0.1904** (P@1% `0.393`, R@1% `0.113`) for logistic regression; Set C (conditional on provider C/D columns having no look-ahead) reaches **0.5067** (P@1% `0.846`, R@1% `0.243`).
 
