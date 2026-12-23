@@ -98,6 +98,7 @@ python run_all.py
 - **Causal entity features (Set B vs Set A):** adding 6 strictly causal entity features gave no test PR-AUC gain (`0.3168` vs `0.3164`, 95% CI `[-0.022, 0.019]` includes 0) and hurt validation by `-0.0260`.
 - **Isotonic calibration:** slightly degraded test PR-AUC on both Set A (`0.3164 → 0.3023`) and Set C (`0.5067 → 0.4925`); Platt scaling preserved ranking.
 - **Raw `card1` identifier:** helped on adjacent validation weeks but did not survive out-of-time (`-0.0281` valid drop vs `+0.0050` test delta when dropped).
+- **Boosting tree cap (`1500/1500`):** Set A (`A_base`) selected `best_iter = 1500` (equal to `max_iter = 1500`), so validation PR-AUC was still rising at the cap; `1500` trees acts as a fixed training budget across all sets.
 
 _Full forensic memo and generated tables below come directly from `results/` via `analysis/make_results.py`._
 
@@ -174,20 +175,23 @@ Precision / recall on test at fixed alert rates (share of all test transactions 
 
 ## 4. SQL Rules, Case Review & Excel Model (`app/rules.sql`, `app/rules_case_review.py`, `app/export_excel_queue.py`)
 
-Models the analyst workflow (`SQL rules -> deduplicated alerts -> daily queue cap -> simulated oracle case review -> FP cost -> rule change`) in SQLite on real IEEE-CIS data, with an Excel workbook export (`results/fraud_alert_queue_model.xlsx`, live `COUNTIF`/`SUMIF` pivot and review-cost sensitivity). Rule SQL never references `isFraud`. R1-R3 thresholds, the R4 expected-loss cutoff, and the unified queue ranking (`p_only`) are selected using validation weeks (18-21) only (`isFraud` labels are used to pick R1-R3 thresholds and the queue ranking); test weeks (22-26) are evaluated once. Because Platt calibration is fit on validation, it does not change `p_only` order but slightly favours `p_x_amount` during validation selection. Case review is explicitly a simulated oracle using post-alert `isFraud` ground truth. Review costs `c` in (1, 2, 5, 10) are assumptions.
+Models the analyst workflow (`SQL rules -> deduplicated alerts -> daily queue cap -> simulated oracle case review -> FP cost -> rule change`) in SQLite on real IEEE-CIS data, with an Excel workbook export (`results/fraud_alert_queue_model.xlsx`, live `COUNTIF`/`SUMIF` pivot and review-cost sensitivity). Rule SQL never references `isFraud`. R1-R3 thresholds, the R4 expected-loss cutoff, and the unified queue ranking (`p_only`) are selected using validation weeks (18-21) only (`isFraud` labels are used to pick R1-R3 thresholds and the queue ranking); test weeks (22-26) are evaluated once. Because Platt calibration is fit on validation, it does not change `p_only` order but slightly favours `p_x_amount` during validation selection. Case review is explicitly a simulated oracle using post-alert `isFraud` ground truth. Review costs `c` in (1, 2, 5, 10) are assumptions (`net = fraud amt - total review cost on all alerts`, not just FPs).
 
-| rule | ver | alerts | alert rate | precision | recall | unique frauds | fraud amt | FP cost (c=2) | net (c=2) |
-|---|---|---|---|---|---|---|---|---|---|
-| R1: non-W amt >= 200 (valid-tuned) | v1 | 1,422 | 1.73% | 0.127 | 0.063 | 49 | 60,276 | 2,482 | 57,432 |
-| R2: rapid card1 burst (valid-tuned) | v1 | 654 | 0.79% | 0.058 | 0.013 | 16 | 13,073 | 1,232 | 11,765 |
-| R3: email mismatch high amt (valid-tuned) | v2 | 491 | 0.60% | 0.088 | 0.015 | 0 | 17,800 | 896 | 16,818 |
-| R4: Set A expected loss (valid 1% cutoff) | v1 | 877 | 1.07% | 0.331 | 0.101 | 180 | 130,122 | 1,174 | 128,368 |
+| rule | ver | alerts | alert rate | precision | recall | unique frauds | fraud amt | FP cost (c=2) | review cost (c=2) | net (c=2) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| R1: non-W amt >= 200 (valid-tuned) | v1 | 1,422 | 1.73% | 0.127 | 0.063 | 49 | 60,276 | 2,482 | 2,844 | 57,432 |
+| R2: rapid card1 burst (valid-tuned) | v1 | 654 | 0.79% | 0.058 | 0.013 | 16 | 13,073 | 1,232 | 1,308 | 11,765 |
+| R3: email mismatch high amt (valid-tuned) | v2 | 491 | 0.60% | 0.088 | 0.015 | 0 | 17,800 | 896 | 982 | 16,818 |
+| R4: Set A expected loss (valid 1% cutoff) | v1 | 877 | 1.07% | 0.331 | 0.101 | 180 | 130,122 | 1,174 | 1,754 | 128,368 |
 
-| daily queue cap (p_only) | alerts | precision | recall | fraud amt | FP cost (c=2) | net (c=2) |
-|---|---|---|---|---|---|---|
-| 0.5% | 410 | 0.561 | 0.080 | 81,282 | 360 | 80,462 |
-| 1.0% (primary) | 824 | 0.365 | 0.105 | 115,718 | 1,046 | 114,070 |
-| 2.0% | 1,634 | 0.220 | 0.126 | 150,545 | 2,548 | 147,277 |
+| daily queue cap (p_only) | alerts | precision | recall | fraud amt | FP cost (c=2) | review cost (c=2) | net (c=2) |
+|---|---|---|---|---|---|---|---|
+| 0.5% | 410 | 0.561 | 0.080 | 81,282 | 360 | 820 | 80,462 |
+| 1.0% (primary) | 824 | 0.365 | 0.105 | 115,718 | 1,046 | 1,648 | 114,070 |
+| 2.0% | 1,634 | 0.220 | 0.126 | 150,545 | 2,548 | 3,268 | 147,277 |
+| 1.0% model-only (all test txns, p_fraud) | 824 | 0.641 | 0.184 | 74,787 | 592 | 1,648 | 73,139 |
+
+Note: Restricting the queue to rule hits drops daily 1% precision from **0.641** (model-only) to **0.365** (rule-restricted queue). Uncapped R4 (`877` alerts, `130,122` fraud amt) also catches more fraud dollars than the daily-capped combined queue (`824` alerts, `115,718`) because daily caps drop alerts on spike days and `p_only` ranks high-probability small-dollar frauds ahead of lower-probability large-dollar ones.
 
 Queue ranking selection on validation weeks (18-21, 1% daily cap; selection metric `net_savings_c2`, winner **`p_only`**):
 
@@ -196,6 +200,8 @@ Queue ranking selection on validation weeks (18-21, 1% daily cap; selection metr
 | current | 0.205 | 96,588 | 95,048 | 0.215 | 88,464 | 86,816 |
 | p_x_amount | 0.414 | 138,901 | 137,361 | 0.318 | 123,569 | 121,921 |
 | p_only (selected) | 0.448 | 140,600 | 139,060 | 0.365 | 115,718 | 114,070 |
+
+Trade-off: although validation selected `p_only` (`139,060` vs `137,361` valid net), `p_x_amount` wins on out-of-time test net savings (`121,921` vs `114,070`) and fraud amount (`123,569` vs `115,718`), while `p_only` wins on test precision (`0.365` vs `0.318`).
 
 ## 5. Feature Screening & Decisions
 

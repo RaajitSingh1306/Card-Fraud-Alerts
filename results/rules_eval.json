@@ -239,6 +239,101 @@
       }
     }
   },
+  "model_only_daily_cap": {
+    "0.005": {
+      "alerts": 410,
+      "alert_rate": 0.005,
+      "frauds_caught": 321,
+      "false_positives": 89,
+      "precision": 0.7829,
+      "recall": 0.1119,
+      "fraud_amt_caught": 48292.16,
+      "costs_by_c": {
+        "1": {
+          "fp_review_cost": 89.0,
+          "total_review_cost": 410.0,
+          "net_savings": 47882.16
+        },
+        "2": {
+          "fp_review_cost": 178.0,
+          "total_review_cost": 820.0,
+          "net_savings": 47472.16
+        },
+        "5": {
+          "fp_review_cost": 445.0,
+          "total_review_cost": 2050.0,
+          "net_savings": 46242.16
+        },
+        "10": {
+          "fp_review_cost": 890.0,
+          "total_review_cost": 4100.0,
+          "net_savings": 44192.16
+        }
+      }
+    },
+    "0.01": {
+      "alerts": 824,
+      "alert_rate": 0.01,
+      "frauds_caught": 528,
+      "false_positives": 296,
+      "precision": 0.6408,
+      "recall": 0.1841,
+      "fraud_amt_caught": 74787.1,
+      "costs_by_c": {
+        "1": {
+          "fp_review_cost": 296.0,
+          "total_review_cost": 824.0,
+          "net_savings": 73963.1
+        },
+        "2": {
+          "fp_review_cost": 592.0,
+          "total_review_cost": 1648.0,
+          "net_savings": 73139.1
+        },
+        "5": {
+          "fp_review_cost": 1480.0,
+          "total_review_cost": 4120.0,
+          "net_savings": 70667.1
+        },
+        "10": {
+          "fp_review_cost": 2960.0,
+          "total_review_cost": 8240.0,
+          "net_savings": 66547.1
+        }
+      }
+    },
+    "0.02": {
+      "alerts": 1649,
+      "alert_rate": 0.02,
+      "frauds_caught": 788,
+      "false_positives": 861,
+      "precision": 0.4779,
+      "recall": 0.2748,
+      "fraud_amt_caught": 114836.42,
+      "costs_by_c": {
+        "1": {
+          "fp_review_cost": 861.0,
+          "total_review_cost": 1649.0,
+          "net_savings": 113187.42
+        },
+        "2": {
+          "fp_review_cost": 1722.0,
+          "total_review_cost": 3298.0,
+          "net_savings": 111538.42
+        },
+        "5": {
+          "fp_review_cost": 4305.0,
+          "total_review_cost": 8245.0,
+          "net_savings": 106591.42
+        },
+        "10": {
+          "fp_review_cost": 8610.0,
+          "total_review_cost": 16490.0,
+          "net_savings": 98346.42
+        }
+      }
+    }
+  },
   "queue_ranking_selection": {
     "selected_ranking": "p_only",
     "selection_metric": "net_savings_c2",

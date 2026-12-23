@@ -175,7 +175,7 @@ def build_docs() -> tuple[str, list[str]]:
         "Models the analyst workflow (`SQL rules -> deduplicated alerts -> daily queue cap -> simulated oracle case review -> FP cost -> rule change`) in SQLite on real IEEE-CIS data, with an Excel workbook export (`results/fraud_alert_queue_model.xlsx`, live `COUNTIF`/`SUMIF` pivot and review-cost sensitivity). "
         "Rule SQL never references `isFraud`. R1-R3 thresholds, the R4 expected-loss cutoff, and the unified queue ranking (`%s`) are selected using validation weeks (18-21) only (`isFraud` labels are used to pick R1-R3 thresholds and the queue ranking); test weeks (22-26) are evaluated once. "
         "Because Platt calibration is fit on validation, it does not change `p_only` order but slightly favours `p_x_amount` during validation selection. "
-        "Case review is explicitly a simulated oracle using post-alert `isFraud` ground truth. Review costs `c` in (1, 2, 5, 10) are assumptions."
+        "Case review is explicitly a simulated oracle using post-alert `isFraud` ground truth. Review costs `c` in (1, 2, 5, 10) are assumptions (`net = fraud amt - total review cost on all alerts`, not just FPs)."
         % chosen_rk,
         "",
     )
@@ -191,9 +191,10 @@ def build_docs() -> tuple[str, list[str]]:
             n(m["unique_frauds_caught"]),
             n(m["fraud_amt_caught"]),
             n(m["costs_by_c"]["2"]["fp_review_cost"]),
+            n(m["costs_by_c"]["2"]["total_review_cost"]),
             n(m["costs_by_c"]["2"]["net_savings"]),
         ])
-    table(["rule", "ver", "alerts", "alert rate", "precision", "recall", "unique frauds", "fraud amt", "FP cost (c=2)", "net (c=2)"], r_rows)
+    table(["rule", "ver", "alerts", "alert rate", "precision", "recall", "unique frauds", "fraud amt", "FP cost (c=2)", "review cost (c=2)", "net (c=2)"], r_rows)
     q_rows = []
     for cap_str in ("0.005", "0.01", "0.02"):
         qm = re_eval["daily_capped_queue"][cap_str]
@@ -204,10 +205,33 @@ def build_docs() -> tuple[str, list[str]]:
             p3(qm["recall"]),
             n(qm["fraud_amt_caught"]),
             n(qm["costs_by_c"]["2"]["fp_review_cost"]),
+            n(qm["costs_by_c"]["2"]["total_review_cost"]),
             n(qm["costs_by_c"]["2"]["net_savings"]),
         ])
-    table(["daily queue cap (%s)" % chosen_rk, "alerts", "precision", "recall", "fraud amt", "FP cost (c=2)", "net (c=2)"], q_rows)
+    m_only = re_eval["model_only_daily_cap"]["0.01"]
+    q_rows.append([
+        "1.0% model-only (all test txns, p_fraud)",
+        n(m_only["alerts"]),
+        p3(m_only["precision"]),
+        p3(m_only["recall"]),
+        n(m_only["fraud_amt_caught"]),
+        n(m_only["costs_by_c"]["2"]["fp_review_cost"]),
+        n(m_only["costs_by_c"]["2"]["total_review_cost"]),
+        n(m_only["costs_by_c"]["2"]["net_savings"]),
+    ])
+    table(["daily queue cap (%s)" % chosen_rk, "alerts", "precision", "recall", "fraud amt", "FP cost (c=2)", "review cost (c=2)", "net (c=2)"], q_rows)
     add(
+        "Note: Restricting the queue to rule hits drops daily 1%% precision from **%s** (model-only) to **%s** (rule-restricted queue). "
+        "Uncapped R4 (`%s` alerts, `%s` fraud amt) also catches more fraud dollars than the daily-capped combined queue (`%s` alerts, `%s`) because daily caps drop alerts on spike days and `p_only` ranks high-probability small-dollar frauds ahead of lower-probability large-dollar ones."
+        % (
+            p3(m_only["precision"]),
+            p3(re_eval["daily_capped_queue"]["0.01"]["precision"]),
+            n(re_eval["per_rule"]["R4_MODEL_EXPECTED_LOSS"]["alerts"]),
+            n(re_eval["per_rule"]["R4_MODEL_EXPECTED_LOSS"]["fraud_amt_caught"]),
+            n(re_eval["daily_capped_queue"]["0.01"]["alerts"]),
+            n(re_eval["daily_capped_queue"]["0.01"]["fraud_amt_caught"]),
+        ),
+        "",
         "Queue ranking selection on validation weeks (18-21, 1%% daily cap; selection metric `%s`, winner **`%s`**):"
         % (q_sel["selection_metric"], chosen_rk),
         "",
@@ -228,6 +252,20 @@ def build_docs() -> tuple[str, list[str]]:
     table(
         ["ranking", "valid prec", "valid fraud amt", "valid net (c=2)", "test prec", "test fraud amt", "test net (c=2)"],
         rk_rows,
+    )
+    add(
+        "Trade-off: although validation selected `p_only` (`%s` vs `%s` valid net), `p_x_amount` wins on out-of-time test net savings (`%s` vs `%s`) and fraud amount (`%s` vs `%s`), while `p_only` wins on test precision (`%s` vs `%s`)."
+        % (
+            n(q_sel["validation_candidates"]["p_only"]["net_savings_c2"]),
+            n(q_sel["validation_candidates"]["p_x_amount"]["net_savings_c2"]),
+            n(re_eval["queue_ranking_test_comparison_1pct"]["p_x_amount"]["net_savings_c2"]),
+            n(re_eval["queue_ranking_test_comparison_1pct"]["p_only"]["net_savings_c2"]),
+            n(re_eval["queue_ranking_test_comparison_1pct"]["p_x_amount"]["fraud_amt_caught"]),
+            n(re_eval["queue_ranking_test_comparison_1pct"]["p_only"]["fraud_amt_caught"]),
+            p3(re_eval["queue_ranking_test_comparison_1pct"]["p_only"]["precision"]),
+            p3(re_eval["queue_ranking_test_comparison_1pct"]["p_x_amount"]["precision"]),
+        ),
+        "",
     )
 
     bad = fs[fs["col"].isin(kp["dropped_psi"])]

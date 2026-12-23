@@ -555,6 +555,17 @@ def run_real_eval() -> dict:
             "net_savings_c2": rk_q["costs_by_c"]["2"]["net_savings"],
         }
 
+    # Model-only daily-capped benchmark (ranks ALL test transactions by p_fraud, no rule filter)
+    test_all = df[df["split"] == "test"][["TransactionID", "day", "TransactionAmt", "isFraud", "p_fraud"]].copy()
+    test_all["rank_score"] = test_all["p_fraud"].fillna(0.0).astype(float)
+    test_daily_counts = test_all.groupby("day").size().to_dict()
+    model_only_daily_cap = {}
+    for cap in QUEUE_CAP_RATES:
+        model_only_daily_cap[str(cap)] = _queue_metrics_for_cap(
+            test_all, test_daily_counts, len(test_all), int(test_all["isFraud"].sum()), cap, REVIEW_COSTS
+        )
+
+    res["model_only_daily_cap"] = model_only_daily_cap
     res["queue_ranking_selection"] = ranking_sel
     res["queue_ranking_test_comparison_1pct"] = test_comparison
     res["tuned_params"] = {"R1": r1_params, "R2": r2_params, "R3_v1": {"min_amt": 100.0}, "R3_v2": r3_params, "R4": r4_params}
