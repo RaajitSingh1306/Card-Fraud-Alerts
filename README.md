@@ -4,7 +4,7 @@
 
 Ranks card-not-present transactions by fraud risk out-of-time (test weeks 22–26, n = 82,325) and models the daily fraud analyst review queue. The primary leakage-free Set A GBM reaches **PR-AUC 0.3164** (P@1% `0.644`, R@1% `0.185`) vs **0.0868** (P@1% `0.141`, R@1% `0.040`) for the `ProductCD` rate baseline and **0.1904** (P@1% `0.393`, R@1% `0.113`) for logistic regression; Set C (conditional on provider C/D columns having no look-ahead) reaches **0.5067** (P@1% `0.846`, R@1% `0.243`).
 
-> **Key Forensic Finding ([Section 1](#1-forensic-memo-repeat-entity-fraud-propagation)).** Entities with a prior fraud default at **66.04%** (12,220 rows) versus **0.25%** (312,456 rows) for repeat entities whose prior rows were all legitimate — a **264x** gap. Because chargeback labels arrive up to 120 days late, `prior_fraud` is banned as an ML feature and framed as an operational post-confirmation blocklist (`R_ENTITY_CONFIRMED_FRAUD`).
+> **Key Forensic Finding ([Section 1](#1-forensic-memo-repeat-entity-fraud-propagation)).** Entities with a prior fraud default at **66.04%** (12,220 rows) versus **0.25%** (312,456 rows) for repeat entities whose prior rows were all legitimate — a **264x** gap. Most of this gap comes from how the dataset propagates confirmed fraud labels across linked accounts, cards, emails, and addresses, so it is not an independent measure of predictive signal. Because chargeback labels arrive up to 120 days late, `prior_fraud` is banned as an ML feature and framed as an operational post-confirmation blocklist (`R_ENTITY_CONFIRMED_FRAUD`).
 
 ## Problem
 
@@ -83,7 +83,7 @@ python -c "import pandas as pd; from app.scorer import load_artifact, score_tran
 python run_all.py
 ```
 
-**Expected output:** `run_all.py --check` prints `110 checks, 0 FAIL` (including `README matches results JSON`), and `pytest -q` passes 8 offline tests.
+**Expected output:** `run_all.py --check` prints `115 checks, 0 FAIL` (including `README matches results JSON`), and `pytest -q` passes 9 offline tests.
 
 ## Results and findings
 
@@ -111,7 +111,7 @@ _Every number in Sections 1-12 below is generated from saved files in `results/`
 
 ### Executive Finding
 
-The strongest signal in the dataset is not an individual transaction attribute -- it is **entity-level repeat fraud**:
+The strongest signal in the dataset is not an individual transaction attribute -- it is **entity-level repeat fraud** (note: this 264x gap is largely produced by how the dataset propagates confirmed fraud labels across linked accounts, cards, emails, and addresses, so later rows of a flagged entity are labelled fraud largely by construction rather than as an independent measure of predictive signal):
 
 | Prior entity history (`analysis/uid_probe.py`) | Rows | Fraud rate | Lift vs. clean repeat |
 |---|---:|---:|---:|
@@ -174,20 +174,28 @@ Precision / recall on test at fixed alert rates (share of all test transactions 
 
 ## 4. SQL Rules, Case Review & Excel Model (`app/rules.sql`, `app/rules_case_review.py`, `app/export_excel_queue.py`)
 
-Models the analyst workflow (`SQL rules -> deduplicated alerts -> daily queue cap -> simulated oracle case review -> FP cost -> rule change`) in SQLite on real IEEE-CIS data, with an Excel workbook export (`results/fraud_alert_queue_model.xlsx`, live `COUNTIF`/`SUMIF` pivot and review-cost sensitivity). All thresholds and priorities are chosen strictly on pre-test weeks (4-21) without `isFraud` and evaluated once on test weeks (22-26). Case review is explicitly a simulated oracle using post-alert `isFraud` ground truth. Review costs `c` in (1, 2, 5, 10) are assumptions.
+Models the analyst workflow (`SQL rules -> deduplicated alerts -> daily queue cap -> simulated oracle case review -> FP cost -> rule change`) in SQLite on real IEEE-CIS data, with an Excel workbook export (`results/fraud_alert_queue_model.xlsx`, live `COUNTIF`/`SUMIF` pivot and review-cost sensitivity). Rule SQL never references `isFraud`. R1-R3 thresholds, the R4 expected-loss cutoff, and the unified queue ranking (`p_only`) are selected using validation weeks (18-21) only (`isFraud` labels are used to pick R1-R3 thresholds and the queue ranking); test weeks (22-26) are evaluated once. Because Platt calibration is fit on validation, it does not change `p_only` order but slightly favours `p_x_amount` during validation selection. Case review is explicitly a simulated oracle using post-alert `isFraud` ground truth. Review costs `c` in (1, 2, 5, 10) are assumptions.
 
 | rule | ver | alerts | alert rate | precision | recall | unique frauds | fraud amt | FP cost (c=2) | net (c=2) |
 |---|---|---|---|---|---|---|---|---|---|
-| R1: non-W amt >= 200 (frozen w4-21) | v1 | 1,422 | 1.73% | 0.127 | 0.063 | 49 | 60,276 | 2,482 | 57,432 |
+| R1: non-W amt >= 200 (valid-tuned) | v1 | 1,422 | 1.73% | 0.127 | 0.063 | 49 | 60,276 | 2,482 | 57,432 |
 | R2: rapid card1 burst (valid-tuned) | v1 | 654 | 0.79% | 0.058 | 0.013 | 16 | 13,073 | 1,232 | 11,765 |
 | R3: email mismatch high amt (valid-tuned) | v2 | 491 | 0.60% | 0.088 | 0.015 | 0 | 17,800 | 896 | 16,818 |
 | R4: Set A expected loss (valid 1% cutoff) | v1 | 877 | 1.07% | 0.331 | 0.101 | 180 | 130,122 | 1,174 | 128,368 |
 
-| daily queue cap | alerts | precision | recall | fraud amt | FP cost (c=2) | net (c=2) |
+| daily queue cap (p_only) | alerts | precision | recall | fraud amt | FP cost (c=2) | net (c=2) |
 |---|---|---|---|---|---|---|
-| 0.5% | 410 | 0.246 | 0.035 | 62,800 | 618 | 61,980 |
-| 1.0% (primary) | 824 | 0.215 | 0.062 | 88,464 | 1,294 | 86,816 |
-| 2.0% | 1,634 | 0.166 | 0.095 | 121,521 | 2,726 | 118,253 |
+| 0.5% | 410 | 0.561 | 0.080 | 81,282 | 360 | 80,462 |
+| 1.0% (primary) | 824 | 0.365 | 0.105 | 115,718 | 1,046 | 114,070 |
+| 2.0% | 1,634 | 0.220 | 0.126 | 150,545 | 2,548 | 147,277 |
+
+Queue ranking selection on validation weeks (18-21, 1% daily cap; selection metric `net_savings_c2`, winner **`p_only`**):
+
+| ranking | valid prec | valid fraud amt | valid net (c=2) | test prec | test fraud amt | test net (c=2) |
+|---|---|---|---|---|---|---|
+| current | 0.205 | 96,588 | 95,048 | 0.215 | 88,464 | 86,816 |
+| p_x_amount | 0.414 | 138,901 | 137,361 | 0.318 | 123,569 | 121,921 |
+| p_only (selected) | 0.448 | 140,600 | 139,060 | 0.365 | 115,718 | 114,070 |
 
 ## 5. Feature Screening & Decisions
 

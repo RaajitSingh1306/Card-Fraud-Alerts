@@ -2,10 +2,9 @@
 
 Strict leakage rules:
 - No rule SQL may reference isFraud.
-- No threshold, priority, or ranking may use test weeks (weeks 22-26).
-- Priority may not use isFraud.
+- No threshold, ranking choice, or priority rule selection may use test weeks (weeks 22-26).
+- Threshold tuning (R1-R3) and queue-ranking selection use isFraud labels on validation weeks (18-21) only.
 - Case review is explicitly a simulated oracle using post-alert isFraud ground truth.
-- R1 SQL and R1 threshold selection are left as stubs for the user to implement.
 """
 
 from __future__ import annotations
@@ -29,16 +28,31 @@ SCHEMA_PATH = Path(__file__).resolve().parent / "rules.sql"
 REVIEW_COSTS = (1, 2, 5, 10)  # Assumed per-alert review costs
 QUEUE_CAP_RATES = (0.005, 0.01, 0.02)  # 1% primary daily cap; 0.5% and 2% also reported
 PRIMARY_QUEUE_CAP = 0.01
+QUEUE_RANKINGS = ("current", "p_x_amount", "p_only")
+PRIMARY_RANKING_METRIC = "net_savings_c2"
 
 
 # ---------------------------------------------------------------------------
-# R1 (non-W high amount, frozen at min_amt=200.0 on weeks 4-21)
+# R1 (non-W high amount, tuned on valid_df weeks 18-21)
 # ---------------------------------------------------------------------------
 
-def choose_r1_threshold(valid_df: pd.DataFrame) -> dict:
-    """Return frozen R1 threshold selected on weeks 4-21 (never test weeks)."""
+def choose_r1_threshold(valid_df: pd.DataFrame, target_min_rate: float = 0.005) -> dict:
+    """Choose R1 (non-W high amount) threshold on valid_df to maximize precision with >= target_min_rate."""
     _assert_no_test_weeks(valid_df)
-    return {"min_amt": 200.0}
+    best_amt = 200.0
+    best_prec = -1.0
+    n = len(valid_df)
+    non_w = valid_df["ProductCD"] != "W"
+    for min_amt in (100.0, 150.0, 200.0, 300.0, 500.0):
+        mask = non_w & (valid_df["TransactionAmt"] >= min_amt)
+        cnt = int(mask.sum())
+        if cnt < max(20, int(target_min_rate * n)):
+            continue
+        prec = float(valid_df.loc[mask, "isFraud"].mean())
+        if prec > best_prec:
+            best_prec = prec
+            best_amt = min_amt
+    return {"min_amt": best_amt}
 
 
 def r1_sql_query() -> str:
@@ -262,11 +276,139 @@ def simulate_oracle_case_review(conn: sqlite3.Connection) -> int:
     return len(rows)
 
 
+def _rank_alerts_df(alerts_df: pd.DataFrame, ranking: str) -> pd.DataFrame:
+    """Collapse multi-rule alerts to one row per TransactionID with a unified rank_score."""
+    if ranking not in QUEUE_RANKINGS:
+        raise ValueError(f"Unknown ranking {ranking!r}; expected one of {QUEUE_RANKINGS}")
+    if not len(alerts_df):
+        return pd.DataFrame(columns=["TransactionID", "day", "TransactionAmt", "isFraud", "p_fraud", "rank_score"])
+    if ranking == "current":
+        txn_prio = (
+            alerts_df.groupby(["TransactionID", "day", "TransactionAmt", "isFraud"], as_index=False)["priority_score"]
+            .max()
+            .rename(columns={"priority_score": "rank_score"})
+        )
+        return txn_prio
+    txn_prio = alerts_df.drop_duplicates("TransactionID")[
+        ["TransactionID", "day", "TransactionAmt", "isFraud", "p_fraud"]
+    ].copy()
+    p_vals = txn_prio["p_fraud"].fillna(0.0).astype(float)
+    if ranking == "p_x_amount":
+        txn_prio["rank_score"] = p_vals * txn_prio["TransactionAmt"].astype(float)
+    elif ranking == "p_only":
+        txn_prio["rank_score"] = p_vals
+    return txn_prio
+
+
+def _queue_metrics_for_cap(
+    txn_prio: pd.DataFrame,
+    daily_counts: dict,
+    n_tx: int,
+    total_frauds: int,
+    cap: float,
+    review_costs: tuple[int, ...],
+) -> dict:
+    selected = []
+    for day_val, dg in txn_prio.groupby("day"):
+        k_day = max(1, int(round(cap * daily_counts[day_val])))
+        selected.append(dg.sort_values(["rank_score", "TransactionID"], ascending=[False, True]).head(k_day))
+    qdf = pd.concat(selected, ignore_index=True) if selected else txn_prio.iloc[:0]
+    n_q = len(qdf)
+    tp_q = int((qdf["isFraud"] == 1).sum())
+    fp_q = int((qdf["isFraud"] == 0).sum())
+    amt_q = float((qdf["isFraud"] * qdf["TransactionAmt"]).sum())
+    q_costs = {}
+    for c in review_costs:
+        tot_cost = round(n_q * float(c), 2)
+        q_costs[str(c)] = {
+            "fp_review_cost": round(fp_q * float(c), 2),
+            "total_review_cost": tot_cost,
+            "net_savings": round(amt_q - tot_cost, 2),
+        }
+    return {
+        "alerts": n_q,
+        "alert_rate": round(n_q / n_tx, 4) if n_tx else 0.0,
+        "frauds_caught": tp_q,
+        "false_positives": fp_q,
+        "precision": round(tp_q / n_q, 4) if n_q else 0.0,
+        "recall": round(tp_q / total_frauds, 4) if total_frauds else 0.0,
+        "fraud_amt_caught": round(amt_q, 2),
+        "costs_by_c": q_costs,
+    }
+
+
+def choose_queue_ranking(
+    conn: sqlite3.Connection,
+    valid_split: str = "valid",
+    cap_rate: float = PRIMARY_QUEUE_CAP,
+    metric: str = PRIMARY_RANKING_METRIC,
+    review_costs: tuple[int, ...] = REVIEW_COSTS,
+) -> dict:
+    """Choose queue ranking strictly on validation split at cap_rate using metric."""
+    if valid_split == "test":
+        raise ValueError("Leakage guard: queue ranking selection received test-week rows.")
+    tx_df = pd.read_sql_query(
+        "SELECT TransactionID, day, TransactionAmt, isFraud FROM transactions WHERE split = ?",
+        conn,
+        params=(valid_split,),
+    )
+    alerts_df = pd.read_sql_query(
+        """
+        SELECT a.TransactionID, a.rule_id, a.rule_version, a.priority_score,
+               t.day, t.TransactionAmt, t.isFraud, t.p_fraud
+        FROM alerts a
+        JOIN transactions t ON t.TransactionID = a.TransactionID
+        JOIN rule_versions rv ON rv.rule_id = a.rule_id AND rv.version = a.rule_version AND rv.active = 1
+        WHERE t.split = ?
+        """,
+        conn,
+        params=(valid_split,),
+    )
+    n_tx = len(tx_df)
+    total_frauds = int(tx_df["isFraud"].sum())
+    daily_counts = tx_df.groupby("day").size().to_dict()
+
+    candidates = {}
+    best_ranking = None
+    best_score = float("-inf")
+    for rk in QUEUE_RANKINGS:
+        txn_prio = _rank_alerts_df(alerts_df, rk)
+        m = _queue_metrics_for_cap(txn_prio, daily_counts, n_tx, total_frauds, cap_rate, review_costs)
+        net_c2 = m["costs_by_c"]["2"]["net_savings"]
+        candidates[rk] = {
+            "alerts": m["alerts"],
+            "precision": m["precision"],
+            "recall": m["recall"],
+            "fraud_amt_caught": m["fraud_amt_caught"],
+            "net_savings_c2": net_c2,
+        }
+        if metric == "net_savings_c2":
+            val = net_c2
+        elif metric == "fraud_amt_caught":
+            val = m["fraud_amt_caught"]
+        elif metric == "precision":
+            val = m["precision"]
+        else:
+            raise ValueError(f"Unknown selection metric {metric!r}")
+        if val > best_score:
+            best_score = val
+            best_ranking = rk
+
+    return {
+        "selected_ranking": best_ranking,
+        "selection_metric": metric,
+        "cap_rate": cap_rate,
+        "split": valid_split,
+        "validation_candidates": candidates,
+    }
+
+
 def evaluate_split_rules(
     conn: sqlite3.Connection,
     split: str = "test",
     review_costs: tuple[int, ...] = REVIEW_COSTS,
     cap_rates: tuple[float, ...] = QUEUE_CAP_RATES,
+    ranking: str = "current",
 ) -> dict:
     """Compute per-rule metrics, unique fraud overlap, and daily queue-capped metrics."""
     tx_df = pd.read_sql_query(
@@ -276,7 +418,8 @@ def evaluate_split_rules(
     )
     alerts_df = pd.read_sql_query(
         """
-        SELECT a.TransactionID, a.rule_id, a.rule_version, a.priority_score, t.day, t.TransactionAmt, t.isFraud
+        SELECT a.TransactionID, a.rule_id, a.rule_version, a.priority_score,
+               t.day, t.TransactionAmt, t.isFraud, t.p_fraud
         FROM alerts a
         JOIN transactions t ON t.TransactionID = a.TransactionID
         JOIN rule_versions rv ON rv.rule_id = a.rule_id AND rv.version = a.rule_version AND rv.active = 1
@@ -324,45 +467,15 @@ def evaluate_split_rules(
         others = set().union(*(s for k, s in rule_fraud_sets.items() if k != rid)) if len(rule_fraud_sets) > 1 else set()
         per_rule[rid]["unique_frauds_caught"] = len(fset - others)
 
-    # Combined queue capped at 0.5%, 1%, 2% of daily transactions (ranked by priority_score, no isFraud)
+    # Combined queue capped at 0.5%, 1%, 2% of daily transactions using unified ranking score
     queue_by_cap = {}
-    if len(alerts_df):
-        txn_prio = (
-            alerts_df.groupby(["TransactionID", "day", "TransactionAmt", "isFraud"], as_index=False)["priority_score"]
-            .max()
-        )
-    else:
-        txn_prio = pd.DataFrame(columns=["TransactionID", "day", "TransactionAmt", "isFraud", "priority_score"])
+    txn_prio = _rank_alerts_df(alerts_df, ranking)
     daily_counts = tx_df.groupby("day").size().to_dict()
 
     for cap in cap_rates:
-        selected = []
-        for day_val, dg in txn_prio.groupby("day"):
-            k_day = max(1, int(round(cap * daily_counts[day_val])))
-            selected.append(dg.sort_values(["priority_score", "TransactionID"], ascending=[False, True]).head(k_day))
-        qdf = pd.concat(selected, ignore_index=True) if selected else txn_prio.iloc[:0]
-        n_q = len(qdf)
-        tp_q = int((qdf["isFraud"] == 1).sum())
-        fp_q = int((qdf["isFraud"] == 0).sum())
-        amt_q = float((qdf["isFraud"] * qdf["TransactionAmt"]).sum())
-        q_costs = {}
-        for c in review_costs:
-            tot_cost = round(n_q * float(c), 2)
-            q_costs[str(c)] = {
-                "fp_review_cost": round(fp_q * float(c), 2),
-                "total_review_cost": tot_cost,
-                "net_savings": round(amt_q - tot_cost, 2),
-            }
-        queue_by_cap[str(cap)] = {
-            "alerts": n_q,
-            "alert_rate": round(n_q / n_tx, 4) if n_tx else 0.0,
-            "frauds_caught": tp_q,
-            "false_positives": fp_q,
-            "precision": round(tp_q / n_q, 4) if n_q else 0.0,
-            "recall": round(tp_q / total_frauds, 4) if total_frauds else 0.0,
-            "fraud_amt_caught": round(amt_q, 2),
-            "costs_by_c": q_costs,
-        }
+        queue_by_cap[str(cap)] = _queue_metrics_for_cap(
+            txn_prio, daily_counts, n_tx, total_frauds, cap, review_costs
+        )
 
     return {
         "split": split,
@@ -370,6 +483,7 @@ def evaluate_split_rules(
         "total_frauds": total_frauds,
         "total_fraud_amt": round(total_fraud_amt, 2),
         "review_cost_assumptions": list(review_costs),
+        "queue_ranking": ranking,
         "per_rule": per_rule,
         "daily_capped_queue": queue_by_cap,
     }
@@ -402,7 +516,7 @@ def run_real_eval() -> dict:
     df.loc[df["split"] == "test", "p_fraud"] = platt.predict_proba(test_logits)[:, 1]
 
     valid_df = df[df["split"] == "valid"].copy()
-    r1_params = choose_r1_threshold(df[df["split"].isin(["train", "valid"])])
+    r1_params = choose_r1_threshold(valid_df)
     r2_params = choose_r2_threshold(valid_df)
     r3_params = choose_r3_threshold(valid_df)
     r4_params = choose_r4_threshold(valid_df, target_rate=PRIMARY_QUEUE_CAP)
@@ -412,7 +526,7 @@ def run_real_eval() -> dict:
     load_transactions(conn, vt_df)
 
     # Rule change comparison: R3 v1 (initial $100) vs R3 v2 (valid-tuned min_amt)
-    register_rule(conn, "R1", 1, "Non-W amount >= $200 (frozen on w4-21)", tuned_on="valid_w4_21", **r1_params)
+    register_rule(conn, "R1", 1, f"Non-W amount >= ${r1_params['min_amt']:.0f} (valid-tuned)", tuned_on="valid_w18_21", **r1_params)
     register_rule(conn, "R2_RAPID_CARD_BURST", 1, "Rapid card1 burst (valid-tuned)", **r2_params)
     register_rule(conn, "R3_EMAIL_MISMATCH_HIGH_AMT", 1, "Email mismatch >= $100 (initial)", min_amt=100.0)
     register_rule(conn, "R4_MODEL_EXPECTED_LOSS", 1, "Set A expected loss >= valid 1% cutoff", **r4_params)
@@ -424,10 +538,28 @@ def run_real_eval() -> dict:
     register_rule(conn, "R3_EMAIL_MISMATCH_HIGH_AMT", 2, f"Email mismatch >= ${r3_params['min_amt']:.0f} (valid-tuned)", **r3_params)
     run_sql_rules(conn)
     simulate_oracle_case_review(conn)
-    res = evaluate_split_rules(conn, split="test")
+
+    # Select queue ranking strictly on validation weeks (18-21)
+    ranking_sel = choose_queue_ranking(conn, valid_split="valid", cap_rate=PRIMARY_QUEUE_CAP)
+    chosen_ranking = ranking_sel["selected_ranking"]
+
+    res = evaluate_split_rules(conn, split="test", ranking=chosen_ranking)
+    test_comparison = {}
+    for rk in QUEUE_RANKINGS:
+        rk_q = evaluate_split_rules(conn, split="test", cap_rates=(PRIMARY_QUEUE_CAP,), ranking=rk)["daily_capped_queue"][str(PRIMARY_QUEUE_CAP)]
+        test_comparison[rk] = {
+            "alerts": rk_q["alerts"],
+            "precision": rk_q["precision"],
+            "recall": rk_q["recall"],
+            "fraud_amt_caught": rk_q["fraud_amt_caught"],
+            "net_savings_c2": rk_q["costs_by_c"]["2"]["net_savings"],
+        }
+
+    res["queue_ranking_selection"] = ranking_sel
+    res["queue_ranking_test_comparison_1pct"] = test_comparison
     res["tuned_params"] = {"R1": r1_params, "R2": r2_params, "R3_v1": {"min_amt": 100.0}, "R3_v2": r3_params, "R4": r4_params}
     res["r3_rule_change_test"] = {"before_v1": before_r3, "after_v2": res["per_rule"].get("R3_EMAIL_MISMATCH_HIGH_AMT", {})}
-    res["r1_status"] = "active (non-W, min_amt=200.0, frozen on w4-21)"
+    res["r1_status"] = f"active (non-W, min_amt={r1_params['min_amt']}, valid-tuned w18-21)"
     conn.close()
 
     out_path = ROOT / "results/rules_eval.json"
@@ -441,6 +573,10 @@ if __name__ == "__main__":
         print("Test rows:", out["rows"], "frauds:", out["total_frauds"])
         for rule_id, metrics in out["per_rule"].items():
             print(f"  {rule_id} v{metrics['version']}: alerts={metrics['alerts']} prec={metrics['precision']} rec={metrics['recall']} uniq={metrics['unique_frauds_caught']} amt={metrics['fraud_amt_caught']}")
-        print("Daily queue caps:", {cap: (val["alerts"], val["precision"], val["recall"]) for cap, val in out["daily_capped_queue"].items()})
+        sel = out["queue_ranking_selection"]
+        print(f"Queue ranking chosen on valid ({sel['selection_metric']} @ {sel['cap_rate']}): {sel['selected_ranking']}")
+        print("Valid candidates:", sel["validation_candidates"])
+        print("Test 1% comparison:", out["queue_ranking_test_comparison_1pct"])
+        print("Daily queue caps:", {cap: (val["alerts"], val["precision"], val["recall"], val["fraud_amt_caught"]) for cap, val in out["daily_capped_queue"].items()})
     else:
         print("Run with --eval to evaluate R2-R4 on IEEE-CIS valid/test weeks and write results/rules_eval.json.")

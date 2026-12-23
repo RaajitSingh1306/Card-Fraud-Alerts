@@ -9,6 +9,7 @@
     5,
     10
   ],
+  "queue_ranking": "p_only",
   "per_rule": {
     "R1": {
       "version": 1,
@@ -147,95 +148,147 @@
     "0.005": {
       "alerts": 410,
       "alert_rate": 0.005,
-      "frauds_caught": 101,
-      "false_positives": 309,
-      "precision": 0.2463,
-      "recall": 0.0352,
-      "fraud_amt_caught": 62799.88,
+      "frauds_caught": 230,
+      "false_positives": 180,
+      "precision": 0.561,
+      "recall": 0.0802,
+      "fraud_amt_caught": 81282.36,
       "costs_by_c": {
         "1": {
-          "fp_review_cost": 309.0,
+          "fp_review_cost": 180.0,
           "total_review_cost": 410.0,
-          "net_savings": 62389.88
+          "net_savings": 80872.36
         },
         "2": {
-          "fp_review_cost": 618.0,
+          "fp_review_cost": 360.0,
           "total_review_cost": 820.0,
-          "net_savings": 61979.88
+          "net_savings": 80462.36
         },
         "5": {
-          "fp_review_cost": 1545.0,
+          "fp_review_cost": 900.0,
           "total_review_cost": 2050.0,
-          "net_savings": 60749.88
+          "net_savings": 79232.36
         },
         "10": {
-          "fp_review_cost": 3090.0,
+          "fp_review_cost": 1800.0,
           "total_review_cost": 4100.0,
-          "net_savings": 58699.88
+          "net_savings": 77182.36
         }
       }
     },
     "0.01": {
       "alerts": 824,
       "alert_rate": 0.01,
-      "frauds_caught": 177,
-      "false_positives": 647,
-      "precision": 0.2148,
-      "recall": 0.0617,
-      "fraud_amt_caught": 88464.02,
+      "frauds_caught": 301,
+      "false_positives": 523,
+      "precision": 0.3653,
+      "recall": 0.105,
+      "fraud_amt_caught": 115718.09,
       "costs_by_c": {
         "1": {
-          "fp_review_cost": 647.0,
+          "fp_review_cost": 523.0,
           "total_review_cost": 824.0,
-          "net_savings": 87640.02
+          "net_savings": 114894.09
         },
         "2": {
-          "fp_review_cost": 1294.0,
+          "fp_review_cost": 1046.0,
           "total_review_cost": 1648.0,
-          "net_savings": 86816.02
+          "net_savings": 114070.09
         },
         "5": {
-          "fp_review_cost": 3235.0,
+          "fp_review_cost": 2615.0,
           "total_review_cost": 4120.0,
-          "net_savings": 84344.02
+          "net_savings": 111598.09
         },
         "10": {
-          "fp_review_cost": 6470.0,
+          "fp_review_cost": 5230.0,
           "total_review_cost": 8240.0,
-          "net_savings": 80224.02
+          "net_savings": 107478.09
         }
       }
     },
     "0.02": {
       "alerts": 1634,
       "alert_rate": 0.0198,
-      "frauds_caught": 271,
-      "false_positives": 1363,
-      "precision": 0.1659,
-      "recall": 0.0945,
-      "fraud_amt_caught": 121521.08,
+      "frauds_caught": 360,
+      "false_positives": 1274,
+      "precision": 0.2203,
+      "recall": 0.1255,
+      "fraud_amt_caught": 150544.75,
       "costs_by_c": {
         "1": {
-          "fp_review_cost": 1363.0,
+          "fp_review_cost": 1274.0,
           "total_review_cost": 1634.0,
-          "net_savings": 119887.08
+          "net_savings": 148910.75
         },
         "2": {
-          "fp_review_cost": 2726.0,
+          "fp_review_cost": 2548.0,
           "total_review_cost": 3268.0,
-          "net_savings": 118253.08
+          "net_savings": 147276.75
         },
         "5": {
-          "fp_review_cost": 6815.0,
+          "fp_review_cost": 6370.0,
           "total_review_cost": 8170.0,
-          "net_savings": 113351.08
+          "net_savings": 142374.75
         },
         "10": {
-          "fp_review_cost": 13630.0,
+          "fp_review_cost": 12740.0,
           "total_review_cost": 16340.0,
-          "net_savings": 105181.08
+          "net_savings": 134204.75
         }
       }
+    }
+  },
+  "queue_ranking_selection": {
+    "selected_ranking": "p_only",
+    "selection_metric": "net_savings_c2",
+    "cap_rate": 0.01,
+    "split": "valid",
+    "validation_candidates": {
+      "current": {
+        "alerts": 770,
+        "precision": 0.2052,
+        "recall": 0.0597,
+        "fraud_amt_caught": 96588.42,
+        "net_savings_c2": 95048.42
+      },
+      "p_x_amount": {
+        "alerts": 770,
+        "precision": 0.4143,
+        "recall": 0.1206,
+        "fraud_amt_caught": 138901.17,
+        "net_savings_c2": 137361.17
+      },
+      "p_only": {
+        "alerts": 770,
+        "precision": 0.4481,
+        "recall": 0.1304,
+        "fraud_amt_caught": 140600.11,
+        "net_savings_c2": 139060.11
+      }
+    }
+  },
+  "queue_ranking_test_comparison_1pct": {
+    "current": {
+      "alerts": 824,
+      "precision": 0.2148,
+      "recall": 0.0617,
+      "fraud_amt_caught": 88464.02,
+      "net_savings_c2": 86816.02
+    },
+    "p_x_amount": {
+      "alerts": 824,
+      "precision": 0.318,
+      "recall": 0.0914,
+      "fraud_amt_caught": 123569.4,
+      "net_savings_c2": 121921.4
+    },
+    "p_only": {
+      "alerts": 824,
+      "precision": 0.3653,
+      "recall": 0.105,
+      "fraud_amt_caught": 115718.09,
+      "net_savings_c2": 114070.09
     }
   },
   "tuned_params": {
@@ -325,5 +378,5 @@
       "unique_frauds_caught": 0
     }
   },
-  "r1_status": "active (non-W, min_amt=200.0, frozen on w4-21)"
+  "r1_status": "active (non-W, min_amt=200.0, valid-tuned w18-21)"
 }

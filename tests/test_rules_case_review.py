@@ -93,17 +93,54 @@ def test_r1_sql_and_threshold():
     # 0. Threshold choice must reject test weeks
     with pytest.raises(ValueError, match="test-week"):
         rcr.choose_r1_threshold(df[df["split"] == "test"])
-    # 1. Threshold choice runs on valid_df and returns min_amt=200.0
+    # 1. Threshold choice runs on valid_df and selects from the configured grid
     params = rcr.choose_r1_threshold(valid_df)
-    assert params == {"min_amt": 200.0}
+    assert params["min_amt"] in (100.0, 150.0, 200.0, 300.0, 500.0)
     # 2. SQL must not reference isFraud
     sql = rcr.r1_sql_query()
     assert "isfraud" not in sql.lower()
     # 3. Execute R1 end-to-end without duplicates
     conn = rcr.init_db()
     rcr.load_transactions(conn, df)
-    rcr.register_rule(conn, "R1", 1, "Non-W amount >= 200", min_amt=float(params["min_amt"]))
+    rcr.register_rule(conn, "R1", 1, "Non-W amount", min_amt=float(params["min_amt"]))
     inserted = rcr.run_sql_rules(conn, include_r1=True)
     assert inserted > 0
     assert rcr.run_sql_rules(conn, include_r1=True) == 0
+    conn.close()
+
+
+def test_queue_ranking_selection_rejects_test_and_ranks_consistently():
+    df = _sample_df()
+    valid_df = df[df["split"] == "valid"]
+    r2_p = rcr.choose_r2_threshold(valid_df)
+    r3_p = rcr.choose_r3_threshold(valid_df, target_min_rate=0.02)
+    r4_p = rcr.choose_r4_threshold(valid_df, target_rate=0.05)
+
+    conn = rcr.init_db()
+    rcr.load_transactions(conn, df)
+    rcr.register_rule(conn, "R2_RAPID_CARD_BURST", 1, "R2", **r2_p)
+    rcr.register_rule(conn, "R3_EMAIL_MISMATCH_HIGH_AMT", 1, "R3", **r3_p)
+    rcr.register_rule(conn, "R4_MODEL_EXPECTED_LOSS", 1, "R4", **r4_p)
+    rcr.run_sql_rules(conn)
+
+    with pytest.raises(ValueError, match="test-week"):
+        rcr.choose_queue_ranking(conn, valid_split="test")
+
+    sel = rcr.choose_queue_ranking(conn, valid_split="valid", cap_rate=0.05)
+    assert sel["selected_ranking"] in rcr.QUEUE_RANKINGS
+    assert set(sel["validation_candidates"].keys()) == set(rcr.QUEUE_RANKINGS)
+
+    alerts_df = pd.read_sql_query(
+        """
+        SELECT a.TransactionID, a.rule_id, a.rule_version, a.priority_score,
+               t.day, t.TransactionAmt, t.isFraud, t.p_fraud
+        FROM alerts a
+        JOIN transactions t ON t.TransactionID = a.TransactionID
+        WHERE t.split = 'test'
+        """,
+        conn,
+    )
+    for rk in rcr.QUEUE_RANKINGS:
+        ranked = rcr._rank_alerts_df(alerts_df, rk)
+        assert ranked["TransactionID"].is_unique
     conn.close()

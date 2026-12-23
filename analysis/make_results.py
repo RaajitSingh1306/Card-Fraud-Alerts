@@ -25,7 +25,7 @@ FORENSIC_MEMO_TEMPLATE = """## 1. Forensic Memo: Repeat-Entity Fraud Propagation
 
 ### Executive Finding
 
-The strongest signal in the dataset is not an individual transaction attribute -- it is **entity-level repeat fraud**:
+The strongest signal in the dataset is not an individual transaction attribute -- it is **entity-level repeat fraud** (note: this {prior_fraud_lift} gap is largely produced by how the dataset propagates confirmed fraud labels across linked accounts, cards, emails, and addresses, so later rows of a flagged entity are labelled fraud largely by construction rather than as an independent measure of predictive signal):
 
 | Prior entity history (`analysis/uid_probe.py`) | Rows | Fraud rate | Lift vs. clean repeat |
 |---|---:|---:|---:|
@@ -80,7 +80,7 @@ def build_docs() -> tuple[str, list[str]]:
         ("D_plus_V", "D: C + V columns (sensitivity)"),
     ]
     RULE_LABELS = {
-        "R1": "R1: non-W amt >= 200 (frozen w4-21)",
+        "R1": "R1: non-W amt >= %d (valid-tuned)" % int(re_eval["tuned_params"]["R1"]["min_amt"]),
         "R2_RAPID_CARD_BURST": "R2: rapid card1 burst (valid-tuned)",
         "R3_EMAIL_MISMATCH_HIGH_AMT": "R3: email mismatch high amt (valid-tuned)",
         "R4_MODEL_EXPECTED_LOSS": "R4: Set A expected loss (valid 1% cutoff)",
@@ -167,12 +167,16 @@ def build_docs() -> tuple[str, list[str]]:
         rows.append([lab] + ["%s / %s" % (p3(at[r]["precision"]), p3(at[r]["recall"])) for r in RATES])
     table(["model"] + ["alert rate %s (k=%s)" % (pc1(float(r)), n(g["sets"]["A_base"]["test"]["at"][r]["k"])) for r in RATES], rows)
 
+    q_sel = re_eval["queue_ranking_selection"]
+    chosen_rk = q_sel["selected_ranking"]
     add(
         "## 4. SQL Rules, Case Review & Excel Model (`app/rules.sql`, `app/rules_case_review.py`, `app/export_excel_queue.py`)",
         "",
         "Models the analyst workflow (`SQL rules -> deduplicated alerts -> daily queue cap -> simulated oracle case review -> FP cost -> rule change`) in SQLite on real IEEE-CIS data, with an Excel workbook export (`results/fraud_alert_queue_model.xlsx`, live `COUNTIF`/`SUMIF` pivot and review-cost sensitivity). "
-        "All thresholds and priorities are chosen strictly on pre-test weeks (4-21) without `isFraud` and evaluated once on test weeks (22-26). "
-        "Case review is explicitly a simulated oracle using post-alert `isFraud` ground truth. Review costs `c` in (1, 2, 5, 10) are assumptions.",
+        "Rule SQL never references `isFraud`. R1-R3 thresholds, the R4 expected-loss cutoff, and the unified queue ranking (`%s`) are selected using validation weeks (18-21) only (`isFraud` labels are used to pick R1-R3 thresholds and the queue ranking); test weeks (22-26) are evaluated once. "
+        "Because Platt calibration is fit on validation, it does not change `p_only` order but slightly favours `p_x_amount` during validation selection. "
+        "Case review is explicitly a simulated oracle using post-alert `isFraud` ground truth. Review costs `c` in (1, 2, 5, 10) are assumptions."
+        % chosen_rk,
         "",
     )
     r_rows = []
@@ -202,7 +206,29 @@ def build_docs() -> tuple[str, list[str]]:
             n(qm["costs_by_c"]["2"]["fp_review_cost"]),
             n(qm["costs_by_c"]["2"]["net_savings"]),
         ])
-    table(["daily queue cap", "alerts", "precision", "recall", "fraud amt", "FP cost (c=2)", "net (c=2)"], q_rows)
+    table(["daily queue cap (%s)" % chosen_rk, "alerts", "precision", "recall", "fraud amt", "FP cost (c=2)", "net (c=2)"], q_rows)
+    add(
+        "Queue ranking selection on validation weeks (18-21, 1%% daily cap; selection metric `%s`, winner **`%s`**):"
+        % (q_sel["selection_metric"], chosen_rk),
+        "",
+    )
+    rk_rows = []
+    for rk_name in ("current", "p_x_amount", "p_only"):
+        vm = q_sel["validation_candidates"][rk_name]
+        tm = re_eval["queue_ranking_test_comparison_1pct"][rk_name]
+        rk_rows.append([
+            rk_name + (" (selected)" if rk_name == chosen_rk else ""),
+            p3(vm["precision"]),
+            n(vm["fraud_amt_caught"]),
+            n(vm["net_savings_c2"]),
+            p3(tm["precision"]),
+            n(tm["fraud_amt_caught"]),
+            n(tm["net_savings_c2"]),
+        ])
+    table(
+        ["ranking", "valid prec", "valid fraud amt", "valid net (c=2)", "test prec", "test fraud amt", "test net (c=2)"],
+        rk_rows,
+    )
 
     bad = fs[fs["col"].isin(kp["dropped_psi"])]
     add(

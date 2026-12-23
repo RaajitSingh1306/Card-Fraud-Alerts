@@ -58,27 +58,36 @@ def build_workbook() -> Path:
     df.loc[df["split"] == "test", "p_fraud"] = platt.predict_proba(test_logits)[:, 1]
 
     valid_df = df[df["split"] == "valid"].copy()
-    r1_params = rcr.choose_r1_threshold(df[df["split"].isin(["train", "valid"])])
+    r1_params = rcr.choose_r1_threshold(valid_df)
     r2_params = rcr.choose_r2_threshold(valid_df)
     r3_params = rcr.choose_r3_threshold(valid_df)
     r4_params = rcr.choose_r4_threshold(valid_df, target_rate=rcr.PRIMARY_QUEUE_CAP)
 
     conn = rcr.init_db()
     rcr.load_transactions(conn, df[df["split"].isin(["valid", "test"])].copy())
-    rcr.register_rule(conn, "R1", 1, "Non-W amount >= 200 (frozen on w4-21)", tuned_on="valid_w4_21", **r1_params)
+    rcr.register_rule(conn, "R1", 1, f"Non-W amount >= ${r1_params['min_amt']:.0f} (valid-tuned)", tuned_on="valid_w18_21", **r1_params)
     rcr.register_rule(conn, "R2_RAPID_CARD_BURST", 1, "Rapid card1 burst (valid-tuned)", **r2_params)
     rcr.register_rule(conn, "R3_EMAIL_MISMATCH_HIGH_AMT", 2, "Email mismatch high amount (valid-tuned)", **r3_params)
     rcr.register_rule(conn, "R4_MODEL_EXPECTED_LOSS", 1, "Set A expected loss >= valid 1% cutoff", **r4_params)
     rcr.run_sql_rules(conn)
     rcr.simulate_oracle_case_review(conn)
 
+    chosen_ranking = rcr.choose_queue_ranking(conn, valid_split="valid", cap_rate=rcr.PRIMARY_QUEUE_CAP)["selected_ranking"]
+    if chosen_ranking == "p_x_amount":
+        prio_expr = "ROUND(COALESCE(p_fraud, 0.0) * TransactionAmt, 4)"
+    elif chosen_ranking == "p_only":
+        prio_expr = "ROUND(COALESCE(p_fraud, 0.0), 5)"
+    else:
+        prio_expr = "ROUND(priority_score, 4)"
+
     queue_df = pd.read_sql_query(
-        """
-        SELECT alert_id, rule_id, rule_version, ROUND(priority_score, 4) AS priority_score,
+        f"""
+        SELECT alert_id, rule_id, rule_version, {prio_expr} AS priority_score,
                TransactionID, day, ROUND(TransactionAmt, 2) AS TransactionAmt, ProductCD,
                ROUND(p_fraud, 5) AS p_fraud, disposition, ROUND(loss_avoided, 2) AS loss_avoided
         FROM v_analyst_queue
         WHERE split = 'test'
+        ORDER BY {prio_expr} DESC, TransactionID ASC
         """,
         conn,
     )
@@ -114,7 +123,7 @@ def build_workbook() -> Path:
         cell.font = header_font
 
     rules_meta = [
-        ("R1", "R1: Non-W amount >= 200 (frozen w4-21)"),
+        ("R1", f"R1: Non-W amount >= ${r1_params['min_amt']:.0f} (valid-tuned)"),
         ("R2_RAPID_CARD_BURST", "R2: Rapid card1 burst (valid-tuned)"),
         ("R3_EMAIL_MISMATCH_HIGH_AMT", "R3: Email mismatch high amount (valid-tuned)"),
         ("R4_MODEL_EXPECTED_LOSS", "R4: Set A expected loss >= valid 1% cutoff"),

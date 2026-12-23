@@ -27,6 +27,8 @@ SCRIPTS = [
     "src/07_cost.py",
     "analysis/drift.py",
     "analysis/claims_check.py",
+    ["app/rules_case_review.py", "--eval"],
+    "app/export_excel_queue.py",
     "analysis/make_results.py",
 ]
 TOL_PR = 5e-4
@@ -339,6 +341,31 @@ for week, expected in ((22, 0.8696), (23, 0.799), (24, 0.8317), (25, 0.8757), (2
         expected,
         TOL_PR,
     )
+# rules evaluation & unified queue ranking (selected on validation)
+add("rules R1 min_amt tuned", lambda: load_result_json("rules_eval.json")["tuned_params"]["R1"]["min_amt"], 200.0)
+add(
+    "rules queue_ranking selected",
+    lambda: load_result_json("rules_eval.json")["queue_ranking_selection"]["selected_ranking"],
+    "p_only",
+)
+add(
+    "rules queue test 1% precision",
+    lambda: load_result_json("rules_eval.json")["daily_capped_queue"]["0.01"]["precision"],
+    0.3653,
+    TOL_PR,
+)
+add(
+    "rules queue test 1% fraud amt",
+    lambda: load_result_json("rules_eval.json")["daily_capped_queue"]["0.01"]["fraud_amt_caught"],
+    115718.09,
+    0.5,
+)
+add(
+    "rules queue current 1% precision",
+    lambda: load_result_json("rules_eval.json")["queue_ranking_test_comparison_1pct"]["current"]["precision"],
+    0.2148,
+    TOL_PR,
+)
 add(
     "README matches results JSON",
     lambda: subprocess.run([sys.executable, "analysis/make_results.py", "--check"], capture_output=True).returncode,
@@ -366,9 +393,11 @@ if __name__ == "__main__":
     if full:
         start_all = time.time()
         for script in SCRIPTS:
+            cmd = [sys.executable, *script] if isinstance(script, (list, tuple)) else [sys.executable, script]
+            label = " ".join(script) if isinstance(script, (list, tuple)) else script
             start_script = time.time()
-            proc = subprocess.run([sys.executable, script], capture_output=True, text=True)
-            print("%-22s %s %4d s" % (script, "ok" if proc.returncode == 0 else "FAILED", time.time() - start_script), flush=True)
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+            print("%-34s %s %4d s" % (label, "ok" if proc.returncode == 0 else "FAILED", time.time() - start_script), flush=True)
             if proc.returncode != 0:
                 print(proc.stderr[-2000:])
                 sys.exit(2)
